@@ -1,0 +1,78 @@
+// The opening ring, alive. The 3D model, seen by the very same camera as the photograph,
+// is drawn along its own line, then follows the pointer and turns under the hand.
+import {bille} from './bille.js?v=1798240970';
+import {watch} from './gpu.js?v=1798240970';
+const FACE = {r: [1.9549158625620489, -0.030956677321919288, 0.050705251389451755], t: [-0.396812818625492, 2.127438303047622, 129.29828444617777], f: 2687.548648869512, w: 1000, h: 1500};
+
+export async function wake(figure) {
+  const base = new URL('../bague/', import.meta.url).href;
+  const [THREE, {loadRing, studio, makeRenderer}] = await Promise.all([import(base + 'vendor/three.module.min.js'), import(base + 'bague.js')]);
+  const renderer = makeRenderer(), canvas = renderer.domElement, scene = new THREE.Scene();
+  const {ring, setProgress} = await loadRing(renderer);
+  setProgress(0);
+  scene.environment = studio(renderer).texture;
+  scene.environmentRotation.set(-.35, 3.665, 0);
+  scene.environmentIntensity = 1.06;
+  const cam = new THREE.PerspectiveCamera(2 * Math.atan(FACE.h / 2 / FACE.f) * 180 / Math.PI, FACE.w / FACE.h, .005, 1);
+  const axis = new THREE.Vector3(...FACE.r), angle = axis.length(), pose = new THREE.Matrix4().makeRotationAxis(axis.normalize(), angle).setPosition(FACE.t[0] / 1000, FACE.t[1] / 1000, FACE.t[2] / 1000);
+  const stand = new THREE.Group(), turn = new THREE.Group(), centre = new THREE.Vector3(0, 0, .0064);
+  stand.matrixAutoUpdate = false;
+  stand.matrix.makeScale(1, -1, -1).multiply(pose);
+  turn.position.copy(centre);
+  ring.position.sub(centre);
+  turn.add(ring);
+  stand.add(turn);
+  scene.add(stand);
+
+  let sharp = 2.5, chained = false;
+  const slow = watch(() => { if (sharp > 1.5) { sharp = 1.5; fit(); } });
+  const fit = () => {
+    const w = figure.clientWidth, h = figure.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, sharp, w < 620 ? 2.5 : 2));
+    renderer.setSize(w, h, false);
+  };
+  canvas.className = 'vif eloge';
+  figure.after(canvas);
+  fit();
+  for (const v of [.5, 1, 0]) { setProgress(v); renderer.compile(scene, cam); renderer.render(scene, cam); }  // everything is ready before the first stroke
+  renderer.render(scene, cam);
+
+  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll;
+  const step = now => {
+    raf = 0;
+    const dt = Math.min(.05, (now - last) / 1000 || .016);
+    if (chained) slow(now - last);
+    chained = false;
+    last = now;
+    if (!held) { own += spin * dt; spin *= Math.exp(-2.2 * dt); }
+    const k = 1 - Math.exp(-dt * (held ? 18 : 5));
+    yaw += (gy + own - yaw) * k;
+    pitch += (gp - pitch) * k;
+    turn.rotation.set(pitch, 0, yaw);
+    const rolling = free && (roll ||= bille(ring))(dt);
+    renderer.render(scene, cam);
+    if (rolling || Math.abs(gy + own - yaw) + Math.abs(gp - pitch) + Math.abs(spin) > 4e-4) { chained = true; ask(); }
+  };
+  const ask = () => { if (!raf && seen) { raf = requestAnimationFrame(step); } };
+  addEventListener('pointermove', e => {
+    if (!free) return;
+    if (held) {
+      const dx = e.clientX - held.x, dt = Math.max(8, e.timeStamp - held.t);
+      own += dx * .0085;
+      spin = spin * .5 + dx * .0085 / dt * 500;
+      if (e.pointerType !== 'touch') gp = Math.max(-.7, Math.min(.7, gp + (e.clientY - held.y) * .006));
+      held = {x: e.clientX, y: e.clientY, t: e.timeStamp};
+    } else if (e.pointerType !== 'touch') {
+      gy = (e.clientX / innerWidth - .5) * .55;
+      gp = (e.clientY / innerHeight - .5) * .26;
+    }
+    ask();
+  }, {passive: true});
+  canvas.addEventListener('pointerdown', e => { if (!free) return; held = {x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; canvas.classList.add('tenu'); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (held) { held = null; canvas.classList.remove('tenu'); ask(); } });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) ask(); }).observe(canvas);
+  new ResizeObserver(() => { fit(); renderer.render(scene, cam); }).observe(figure);
+
+  figure.classList.add('vivant'); canvas.classList.add('la');
+  return {draw(v) { setProgress(v); renderer.render(scene, cam); }, free() { free = true; }};
+}
