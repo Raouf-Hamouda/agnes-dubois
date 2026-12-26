@@ -52,3 +52,20 @@ export function tour(ask, {length = 3400, wait = 7000, times = 4} = {}) {
     },
   };
 }
+
+/** A finger on the ring turns the ring, and the page stays still. Only a quick, straight up or down swipe is left to the page.
+    `can()` tells whether the ring may be taken; the returned function whether this finger holds it. */
+export function grip(canvas, can) {
+  let from = null, mine = false;
+  canvas.addEventListener('touchstart', e => { mine = false; from = e.touches.length === 1 && can() ? {x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp} : null; }, {passive: true});
+  canvas.addEventListener('touchmove', e => {
+    if (!from) return;
+    if (!mine) {
+      const dx = Math.abs(e.touches[0].clientX - from.x), dy = Math.abs(e.touches[0].clientY - from.y);
+      if (dy > dx * 3 && e.timeStamp - from.t < 140) { from = null; return; }
+      mine = true;
+    }
+    if (e.cancelable) e.preventDefault();
+  }, {passive: false});
+  return () => mine;
+}

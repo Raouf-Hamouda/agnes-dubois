@@ -5,11 +5,11 @@
 //   ring.dispose();
 // The background is transparent and the ring fits its container. Drag, touch or arrow keys turn it.
 import * as THREE from './vendor/three.module.min.js';
-import {bille} from '../js/bille.js?v=1798271911';
-import {hardware, watch} from '../js/gpu.js?v=1798271911';
-import {orbit, tour} from '../js/orbite.js?v=1798271911';
-import {pousse} from '../js/pousse.js?v=1798271911';
-import {MeshoptDecoder} from '../js/meshopt.js?v=1798271911';
+import {bille} from '../js/bille.js?v=1798273197';
+import {hardware, watch} from '../js/gpu.js?v=1798273197';
+import {orbit, tour, grip} from '../js/orbite.js?v=1798273197';
+import {pousse} from '../js/pousse.js?v=1798273197';
+import {MeshoptDecoder} from '../js/meshopt.js?v=1798273197';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const here = f => new URL(f, import.meta.url).href;
@@ -103,7 +103,7 @@ export async function mountRing(container, options = {}) {
     if (show || rolling || spin || Math.abs(goal.yaw - now.yaw) + Math.abs(goal.pitch - now.pitch) > 2e-4) { chained = true; ask(); }
   };
   const ask = () => { if (!raf && seen && !gone) raf = requestAnimationFrame(draw); };
-  const trip = floor && tour(ask), take = () => { if (!trip) return; goal.yaw += turned; now.yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); };
+  const mine = grip(canvas, () => true), trip = floor && tour(ask), take = () => { if (!trip) return; goal.yaw += turned; now.yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); };
   const fit = () => {
     const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hardware ? sharp : 1)); renderer.setSize(w, h, false);
@@ -112,9 +112,10 @@ export async function mountRing(container, options = {}) {
   };
   let held = null;
   const clampPitch = v => Math.min(LIM, Math.max(-LIM, v));
-  on(canvas, 'pointerdown', e => { if (held || e.button) return; held = {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; take(); canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  on(canvas, 'pointerdown', e => { if (held || e.button) return; held = {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; if (e.pointerType !== 'touch') { held.taken = true; take(); } canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
   on(canvas, 'pointermove', e => {
     if (held?.id !== e.pointerId) return;
+    if (!held.taken) { if (!mine()) return; held.taken = true; held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp; take(); }
     const dx = e.clientX - held.x, dy = e.clientY - held.y, dt = Math.max(1, e.timeStamp - held.t) / 1000, s = 4.2 / Math.max(240, container.clientWidth);
     goal.yaw += dx * s; goal.pitch = clampPitch(goal.pitch + dy * s);
     spin = calm.matches ? 0 : spin * .6 + .4 * Math.max(-6, Math.min(6, dx * s / dt)); held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp; ask();

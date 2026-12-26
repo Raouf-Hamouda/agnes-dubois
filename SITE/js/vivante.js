@@ -1,8 +1,8 @@
 // The opening ring, alive. The 3D model, seen by the very same camera as the photograph,
 // is drawn along its own line, then follows the pointer and turns under the hand.
-import {bille} from './bille.js?v=1798271911';
-import {orbit, tour} from './orbite.js?v=1798271911';
-import {watch} from './gpu.js?v=1798271911';
+import {bille} from './bille.js?v=1798273197';
+import {orbit, tour, grip} from './orbite.js?v=1798273197';
+import {watch} from './gpu.js?v=1798273197';
 const FACE = {r: [1.9549158625620489, -0.030956677321919288, 0.050705251389451755], t: [-0.396812818625492, 2.127438303047622, 129.29828444617777], f: 2687.548648869512, w: 1000, h: 1500};
 
 export async function wake(figure) {
@@ -42,7 +42,7 @@ export async function wake(figure) {
   floor.set(0, 0);
   renderer.render(scene, cam);
 
-  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll, shown = false, turned = 0;
+  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll, shown = false, turned = 0, there = false;
   const step = now => {
     raf = 0;
     const dt = Math.min(.05, (now - last) / 1000 || .016);
@@ -61,27 +61,31 @@ export async function wake(figure) {
     if (show || rolling || Math.abs(gy + own - yaw) + Math.abs(gp - pitch) + Math.abs(spin) > 4e-4) { chained = true; ask(); }
   };
   const ask = () => { if (!raf && seen) { raf = requestAnimationFrame(step); } };
-  const trip = tour(ask);
+  const trip = tour(ask), mine = grip(canvas, () => there);
+  // the hand takes the ring where it is, even while its last lines are being drawn
+  const take = () => { held.taken = shown = true; own += turned; yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); };
   addEventListener('pointermove', e => {
-    if (!free) return;
+    if (!there) return;
     if (held) {
+      if (e.pointerId !== held.id) return;
+      if (!held.taken) { if (!mine()) return; held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp; take(); }
       const dx = e.clientX - held.x, dt = Math.max(8, e.timeStamp - held.t);
       own += dx * .0085;
       spin = spin * .5 + dx * .0085 / dt * 500;
-      if (e.pointerType !== 'touch') gp = Math.max(-.7, Math.min(.7, gp + (e.clientY - held.y) * .006));
-      held = {x: e.clientX, y: e.clientY, t: e.timeStamp};
-    } else if (e.pointerType !== 'touch') {
+      gp = Math.max(-.7, Math.min(.7, gp + (e.clientY - held.y) * .006));
+      held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp;
+    } else if (free && e.pointerType !== 'touch') {
       gy = (e.clientX / innerWidth - .5) * .55;
       gp = (e.clientY / innerHeight - .5) * .26;
     }
     ask();
   }, {passive: true});
-  canvas.addEventListener('pointerdown', e => { if (!free) return; held = {x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; own += turned; yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); canvas.classList.add('tenu'); ask(); });
-  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (held) { held = null; canvas.classList.remove('tenu'); ask(); } });
+  canvas.addEventListener('pointerdown', e => { if (!there || held) return; held = {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; if (e.pointerType !== 'touch') take(); canvas.classList.add('tenu'); ask(); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (held && e.pointerId === held.id) { if (e.pointerType === 'touch') gp = 0; held = null; canvas.classList.remove('tenu'); ask(); } });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) ask(); }).observe(canvas);
   new ResizeObserver(() => { fit(); renderer.render(scene, cam); }).observe(figure);
 
   figure.classList.add('vivant'); canvas.classList.add('la');
   // the ring starts to turn while its last lines are still being drawn
-  return {draw(v) { setProgress(v); if (v > .5 && !shown) { shown = true; trip.play(); } ask(); }, free() { free = true; ask(); }};
+  return {draw(v) { there = true; setProgress(v); if (v > .5 && !shown) { shown = true; trip.play(); } ask(); }, free() { free = true; ask(); }};
 }
