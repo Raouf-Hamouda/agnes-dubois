@@ -1,5 +1,5 @@
 // Page of a piece: stones, live ring.
-import {start} from './fil.js?v=1798269778';
+import {start} from './fil.js?v=1798270905';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +23,7 @@ if (live) new IntersectionObserver(async ([e], o) => {
   o.disconnect();
   try {
     const {mountRing} = await import('../bague/bague.js');
-    await mountRing(live, {});
+    await mountRing(live, {turn: true});
     live.classList.add('pret');
   } catch (x) { console.warn('bague', x); live.remove(); }
-}, {rootMargin: '40%'}).observe(live);
+}, {rootMargin: '150%'}).observe(live);

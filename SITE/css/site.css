@@ -37,7 +37,7 @@ body { font: 370 var(--texte)/1.48 Jost, Futura, 'Century Gothic', sans-serif; o
 main { container-type: inline-size; }
 a { color: inherit; text-decoration: none; }
 a, button { -webkit-tap-highlight-color: transparent; }
-@media (hover: none) { a:active, button:active { opacity: .55; } }
+@media (hover: none) { a:active:not(:has(img)), button:active:not(:has(img)) { opacity: .55; } }
 img { display: block; max-width: 100%; height: auto; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 h2, h3 { font: inherit; }
@@ -117,7 +117,7 @@ canvas.fil { position: absolute; left: 0; top: 0; width: 100%; pointer-events: n
 .piece .ombre { opacity: 0; transition: opacity 1.2s; }
 .piece.vivant.fini .ombre { opacity: 1; }
 .fil-actif .piece.vivant .complete { opacity: 0 !important; }
-.vif { position: absolute; z-index: 3; opacity: 0; clip-path: inset(8% 9% 27% 9%); cursor: grab; touch-action: pan-y; }
+.vif { position: absolute; z-index: 3; opacity: 0; clip-path: inset(8% 5% 17% 5%); cursor: grab; touch-action: pan-y; }
 .vif.la { opacity: 1; }
 .vif.tenu { cursor: grabbing; }
 .billes { position: relative; z-index: 3; pointer-events: none; }
@@ -249,7 +249,9 @@ html:not(.fil-actif) .menu-pierres > div::before { top: 24px; height: 2.5px; }
 .types button { color: var(--gris); padding: 9px 0; transition: color .3s; }
 .types button:hover, .types .ici { color: var(--encre); }
 .rail { position: relative; margin-top: calc(var(--u) * 1.6); height: 48px; z-index: 3; }
-.rail > div { position: absolute; inset: 0 var(--m); display: flex; justify-content: space-between; align-items: center; }
+.rail > div { position: absolute; inset: 0 var(--m); display: flex; gap: calc((100% - var(--n) * max(26px, calc(2.5 * var(--1cqw)))) / (var(--n) - 1)); align-items: center; }
+.rail .pierre { flex: none; }
+.rail .pierre[hidden] { display: none; }
 .pierre { background: #fff; width: calc(2.5 * var(--1cqw)); min-width: 26px; aspect-ratio: 1; border-radius: 50%; transition: transform .5s var(--ressort); position: relative; }
 .pierre::after { content: ''; position: absolute; inset: calc((var(--doigt) - 34px) / -2); }
 .pierre img { transition: opacity .4s; width: 100%; height: 100%; border-radius: 50%; box-shadow: 1px 2px 4px rgb(26 32 44 / .28); }
@@ -268,10 +270,11 @@ html:not(.fil-actif) .menu-pierres > div::before { top: 24px; height: 2.5px; }
 .vue.cadre img, .vue.portrait img { width: 100%; height: 100%; object-fit: cover; }
 .vue.portrait img { object-position: 50% 0; }
 .vue.autre { opacity: 0; background: #fff; transition: opacity .6s; }
-.vue.choisie { background: #fff; animation: parait .7s; }
+.vue.choisie { background: #fff; visibility: hidden; }
+.vue.choisie.la { visibility: visible; animation: parait .7s; }  /* only once its photo is there: never a white frame */
 @keyframes parait { from { opacity: 0; } }
 img.arrive { animation: parait .5s ease-out; }  /* pictures fade in as they arrive, they never pop */
-@media (hover: hover) { .tuile:hover .autre { opacity: 1; } }
+@media (hover: hover) { .tuile:hover .autre.la { opacity: 1; } }
 .vide-message { padding: 0 var(--m); }
 
 .w.bout { position: relative; display: inline-block; left: 0; top: var(--y); }
@@ -292,7 +295,8 @@ img.arrive { animation: parait .5s ease-out; }  /* pictures fade in as they arri
 .fiche-photos figcaption { margin-top: .5em; color: var(--gris); }
 .fiche-photos figure:first-of-type img { view-transition-name: bijou; }
 .vivante { position: relative; aspect-ratio: 4 / 3; max-height: 84vh; max-height: calc(84 * var(--1svh)); width: 100%; }
-.fiche .vivante p { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); color: var(--gris); opacity: 0; transition: opacity 1s; }
+.vivante:has(p) { margin-bottom: 2.4em; }
+.fiche .vivante p { position: absolute; top: calc(100% + .5em); white-space: nowrap; left: 50%; transform: translateX(-50%); color: var(--gris); opacity: 0; transition: opacity 1s; }
 .vivante.pret p { opacity: 1; }
 .vivante canvas { filter: brightness(1.13); }
 .page-essai { overflow: hidden; }
@@ -351,6 +355,11 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
 .a-completer { background: #fff3c4; padding: .5em .8em; margin-top: .6em; }
 
 @view-transition { navigation: auto; }
+/* the pressed picture stays whole while the next page comes up over it */
+::view-transition-old(bijou), ::view-transition-new(bijou) { mix-blend-mode: normal; }
+::view-transition-old(bijou) { animation: tient .8s both; }
+::view-transition-new(bijou) { animation: parait .3s both; }
+@keyframes tient { 0%, 55% { opacity: 1; } to { opacity: 0; } }
 ::view-transition-group(bijou) { animation-duration: .8s; animation-timing-function: var(--ressort); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
 
@@ -422,7 +431,6 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
   .page .rail-nom { margin-top: 6px; }
   .grille { grid-template-columns: 1fr 1fr; gap: 20px 12px; padding-top: 44px; }
   .tuile > span:last-child { margin-top: 6px; }
-  .tuile:active .cadre-t { opacity: .75; }
 
   .fiche-corps { padding-top: 34px; row-gap: 22px; }
   .fiche-texte { grid-column: 1; position: relative; top: 0; }

@@ -5,10 +5,11 @@
 //   ring.dispose();
 // The background is transparent and the ring fits its container. Drag, touch or arrow keys turn it.
 import * as THREE from './vendor/three.module.min.js';
-import {bille} from '../js/bille.js?v=1798269778';
-import {hardware, watch} from '../js/gpu.js?v=1798269778';
-import {pousse} from '../js/pousse.js?v=1798269778';
-import {MeshoptDecoder} from '../js/meshopt.js?v=1798269778';
+import {bille} from '../js/bille.js?v=1798270905';
+import {hardware, watch} from '../js/gpu.js?v=1798270905';
+import {orbit, tour} from '../js/orbite.js?v=1798270905';
+import {pousse} from '../js/pousse.js?v=1798270905';
+import {MeshoptDecoder} from '../js/meshopt.js?v=1798270905';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const here = f => new URL(f, import.meta.url).href;
@@ -66,7 +67,7 @@ export const makeRenderer = (opts = {}) => {
 };
 
 export async function mountRing(container, options = {}) {
-  const {progress = 1, yaw = 0, pitch = .2, src, poster = here('./poster.webp'), margin = 1.06,
+  const {progress = 1, yaw = 0, pitch = .2, src, poster = here('./poster.webp'), margin = 1.06, turn = false,
     label = "Bague L'éloge du vide, argent 925 et lapis-lazuli, en trois dimensions. Les flèches du clavier la font tourner."} = options;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const fallback = () => {
@@ -86,6 +87,10 @@ export async function mountRing(container, options = {}) {
   const stand = new THREE.Group(); stand.rotation.x = -Math.PI / 2;  // the finger axis goes away from the viewer, the cage up
   stand.add(ring); pivot.add(stand); scene.add(pivot); pivot.rotation.order = 'XYZ';
 
+  const floor = turn && !calm.matches ? orbit(THREE, ring) : null, tilt = new THREE.Group();
+  if (floor) { const flat = new THREE.Group(); flat.rotation.x = -Math.PI / 2; floor.group.position.sub(CENTRE); flat.add(floor.group); tilt.add(flat); scene.add(tilt); }
+  let turned = 0;
+
   let roll, sharp = 2, chained = false; const slow = watch(() => { if (sharp > 1.5) { sharp = 1.5; fit(); } }); const goal = {yaw, pitch}, now = {yaw, pitch}, LIM = Infinity; let raf = 0, seen = true, gone = false, spin = 0, last = 0;
   const draw = t => {
     raf = 0; if (gone || !seen) return;
@@ -93,10 +98,12 @@ export async function mountRing(container, options = {}) {
     if (Math.abs(spin) > .02 && !held) { goal.yaw += spin * dt; spin *= Math.exp(-3.2 * dt); } else if (!held) spin = 0;
     const k = calm.matches ? 1 : 1 - Math.exp(-16 * dt);
     now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k;
-    pivot.rotation.set(now.pitch, now.yaw, 0); const rolling = (roll ||= bille(ring))(dt); renderer.render(scene, cam);
-    if (rolling || spin || Math.abs(goal.yaw - now.yaw) + Math.abs(goal.pitch - now.pitch) > 2e-4) { chained = true; ask(); }
+    const show = trip?.step(t); if (show) { turned = show.yaw; floor.set(show.angle, show.force); }
+    pivot.rotation.set(now.pitch, now.yaw + turned, 0); tilt.rotation.x = now.pitch; const rolling = (roll ||= bille(ring))(dt); renderer.render(scene, cam);
+    if (show || rolling || spin || Math.abs(goal.yaw - now.yaw) + Math.abs(goal.pitch - now.pitch) > 2e-4) { chained = true; ask(); }
   };
   const ask = () => { if (!raf && seen && !gone) raf = requestAnimationFrame(draw); };
+  const trip = floor && tour(ask), take = () => { if (!trip) return; goal.yaw += turned; now.yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); };
   const fit = () => {
     const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hardware ? sharp : 1)); renderer.setSize(w, h, false);
@@ -105,7 +112,7 @@ export async function mountRing(container, options = {}) {
   };
   let held = null;
   const clampPitch = v => Math.min(LIM, Math.max(-LIM, v));
-  on(canvas, 'pointerdown', e => { if (held || e.button) return; held = {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  on(canvas, 'pointerdown', e => { if (held || e.button) return; held = {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; take(); canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
   on(canvas, 'pointermove', e => {
     if (held?.id !== e.pointerId) return;
     const dx = e.clientX - held.x, dy = e.clientY - held.y, dt = Math.max(1, e.timeStamp - held.t) / 1000, s = 4.2 / Math.max(240, container.clientWidth);
@@ -116,6 +123,7 @@ export async function mountRing(container, options = {}) {
   on(canvas, 'pointerup', drop); on(canvas, 'pointercancel', drop);
   on(canvas, 'keydown', e => {
     const step = {ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.15], ArrowDown: [0, .15]}[e.key];
+    if (step) take();
     if (step) { goal.yaw += step[0]; goal.pitch = clampPitch(goal.pitch + step[1]); } else if (e.key === 'Home') { goal.yaw = yaw; goal.pitch = pitch; } else return;
     spin = 0; e.preventDefault(); ask();
   });
@@ -124,7 +132,7 @@ export async function mountRing(container, options = {}) {
   on(canvas, 'webglcontextlost', e => { e.preventDefault(); canvas.style.display = 'none'; still ??= fallback(); });
   on(canvas, 'webglcontextrestored', () => { still?.dispose(); still = null; canvas.style.display = 'block'; env.dispose(); env = studio(renderer); scene.environment = env.texture; ask(); });
 
-  container.append(canvas); setProgress(progress); io.observe(container); ro.observe(container); fit();
+  container.append(canvas); setProgress(progress); io.observe(container); ro.observe(container); fit(); trip?.play();
   return {
     setProgress(p) { setProgress(p); ask(); },
     dispose() {
