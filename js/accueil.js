@@ -1,10 +1,10 @@
-import {start} from './fil.js?v=1798271751';
-import {hang} from './suspendues.js?v=1798271751';
-import {opal} from './opale.js?v=1798271751';
-import {hardware} from './gpu.js?v=1798271751';
+import {start} from './fil.js?v=1798271911';
+import {hang} from './suspendues.js?v=1798271911';
+import {opal} from './opale.js?v=1798271911';
+import {hardware} from './gpu.js?v=1798271911';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-start(ring => import('./vivante.js?v=1798271751').then(m => m.wake(ring)));
+start(ring => import('./vivante.js?v=1798271911').then(m => m.wake(ring)));
 
 // The opal hangs from its gold ring: a small swing, and its fire follows the light.
 const host = document.querySelector('.opale');

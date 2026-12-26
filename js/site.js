@@ -22,7 +22,7 @@ const shut = () => {
   box.classList.add('part');
   setTimeout(() => { box.close(); }, calm ? 0 : 320);
 };
-const opener = document.querySelector('.ouvrir'), wiring = () => import('./menu.js?v=1798271751');
+const opener = document.querySelector('.ouvrir'), wiring = () => import('./menu.js?v=1798271911');
 opener.addEventListener('pointerdown', () => { if (root.classList.contains('fil-actif')) wiring().catch(() => {}); });
 opener.addEventListener('click', async () => {
   box.showModal();
