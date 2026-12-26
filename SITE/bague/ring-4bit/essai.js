@@ -15,7 +15,7 @@ const q = new URLSearchParams(location.search), $ = id => document.getElementByI
 const HFOV = +q.get('fov') || 60;         // assumed field of view along the long side of the picture: finger and ring share it, so it mostly cancels
 const DET = 960, SMALL = 480;  // long side of what the eyes look at, and of what the motion is read on
 const testing = q.has('frames');
-const view = $('vue'), note = $('etat'), go = $('commencer'), flip = $('camera'), bars = ['barre', 'cliche', 'mesure'].map($), bar = id => bars.forEach(b => { b.hidden = b.id !== id; });
+const view = $('vue'), note = $('etat'), go = $('commencer'), flip = $('camera'), bars = ['barre', 'cliche', 'mesure'].map($), bar = id => { bars.forEach(b => { b.hidden = b.id !== id; }); $('reglages').hidden = id !== 'barre'; };
 const canvasOf = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; };
 const PHONE = matchMedia('(pointer: coarse)').matches || q.has('leger');  // lighter reflections
 const [wide, wctx] = canvasOf(2, 2), [small, sctx] = canvasOf(2, 2, {willReadFrequently: true});
@@ -136,9 +136,10 @@ function step(got, W, H) {
   e /= n || 1; sharp = Math.max(e, sharp * .995); const v = F ? sub([...c, 0], [...project((F.bare ?? F).C, F.K), 0]) : [0, 0], lost = Math.max(0, Math.min(1, 1.6 * (1 - e / (sharp || 1)) - .3)); move = [v[0] * .7 * lost, v[1] * .7 * lost];
   const z = sizes[tracker.finger] ??= fitRing(jewel.bore, hand.seats[tracker.finger].outline, -.012);  // solved once for a finger, then it grows with it; the skin gives way a little
   const {along, round} = held[tracker.finger] ?? WORN, c1 = Math.cos(round), s1 = Math.sin(round);
-  return {...s, scale: z.scale * s.A, lift: z.lift * s.A, bare: s, C: add(s.C, mul(s.d, along * s.len)), lat: sub(mul(s.lat, c1), mul(s.dor, s1)), dor: add(mul(s.dor, c1), mul(s.lat, s1))};
+  return {...s, scale: z.scale * s.A * (1 + STEP * wider), lift: z.lift * s.A, bare: s, C: add(s.C, mul(s.d, along * s.len)), lat: sub(mul(s.lat, c1), mul(s.dor, s1)), dor: add(mul(s.dor, c1), mul(s.lat, s1))};
 }
 // The visitor's own place for the ring: along the finger (share of its first bone) and round it. Kept in the measures of the finger, it stays there whatever the hand does.
+const STEP = .02; let wider = 0;  // the visitor's own size, over or under the one that fits: one step is about one French size (1 mm round)
 const held = {}, WORN = {along: .06, round: 0}, REACH = [-.16, .36];  // worn rings sit a little above the skin between the fingers (measured on ten real hands)
 function slide(dx, dy) {  // pixels of the camera
   const h = held[tracker.finger] ??= {...WORN}, {C, d, len, scale, K} = F, px = K.f / C[2], up = norm(sub(mul(C, -1), mul(d, -dot(C, d)))), turn = cross(d, up), D = Math.hypot(d[0], d[1]), T = Math.hypot(turn[0], turn[1]);
@@ -245,15 +246,20 @@ addEventListener('pagehide', () => { running = false; stream?.getTracks().forEac
 const spot = e => { const b = view.getBoundingClientRect(), W = frame.width, H = frame.height, s = Math.max(b.width / W, b.height / H), x = (e.clientX - b.left - (b.width - W * s) / 2) / s; return {x: mirror ? W - x : x, y: (e.clientY - b.top - (b.height - H * s) / 2) / s, s}; };
 const onRing = p => { if (!F) return false; const c = project(F.C, F.K); return Math.hypot(c[0] - p.x, c[1] - p.y) < Math.max(26 / p.s, .017 * F.scale * F.K.f / F.C[2]); };
 let drag = null;
+// the finger that wears the ring, and how wide the ring is
+const FINGERS = [5, 9, 13], picks = [...document.querySelectorAll('[data-doigt]')];
+function wear(f) { tracker.wear(f); picks.forEach(b => b.setAttribute('aria-pressed', +b.dataset.doigt === f)); }
+function widen(n) { wider = Math.max(-4, Math.min(8, n)); $('tour').value = wider ? `Taille ${wider > 0 ? '+' : '−'}${Math.abs(wider)}` : 'Ajustée'; $('moins').disabled = wider === -4; $('plus').disabled = wider === 8; }
+picks.forEach(b => b.addEventListener('click', () => wear(+b.dataset.doigt))); $('moins').addEventListener('click', () => widen(wider - 1)); $('plus').addEventListener('click', () => widen(wider + 1)); wear(tracker.finger); widen(0);
 view.addEventListener('pointerdown', e => {
   const p = spot(e); if (onRing(p)) { drag = p; view.setPointerCapture(e.pointerId); view.style.cursor = 'grabbing'; return; } if (!lastL) return;
-  const {L, W, H} = lastL, D = f => Math.hypot((L[f].x + L[f + 1].x) / 2 * W - p.x, (L[f].y + L[f + 1].y) / 2 * H - p.y); tracker.wear([5, 9, 13, 17].reduce((a, c) => D(c) < D(a) ? c : a));
+  const {L, W, H} = lastL, D = f => Math.hypot((L[f].x + L[f + 1].x) / 2 * W - p.x, (L[f].y + L[f + 1].y) / 2 * H - p.y); wear(FINGERS.reduce((a, c) => D(c) < D(a) ? c : a));
 });
 view.addEventListener('pointermove', e => { const p = spot(e); if (!drag) { view.style.cursor = onRing(p) ? 'grab' : ''; return; } if (F) slide(p.x - drag.x, p.y - drag.y); drag = p; });
 for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; view.style.cursor = ''; });
 
 // ---------- measured replay of numbered stills: ?frames=folder&n=count ----------
-const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, held: {...held[tracker.finger]}, finger: tracker.finger})};
+const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger})};
 function record(i) {
   if (!F) return {t: i, ok: false}; const K = F.K, pr = p => [K.f * p[0] / p[2] + K.cx, K.f * p[1] / p[2] + K.cy].map(v => +v.toFixed(2)), O = add(F.C, mul(F.dor, F.lift)), r = .00999 * F.scale;
   const up = norm(sub(mul(O, -1), mul(F.d, dot(mul(O, -1), F.d))));  // side of the band that faces the camera
