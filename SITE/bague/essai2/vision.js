@@ -1,0 +1,21 @@
+// Our two eyes, in their own thread. The first finds the hand and its 21 points, the second looks at the finger that wears the ring, on the very same picture.
+import {EYE, openEye, Sight} from './oeil.mjs';
+import {findCard, width, ringOnTable} from './taille.mjs';
+const here = f => new URL(f, import.meta.url).href, ready = Promise.all(['main', 'doigt'].map(n => openEye(here(`./oeil_${n}.bin`), here('./oeil.wasm')))).then(e => new Sight(...e)); ready.then(() => postMessage({ready: true}), e => postMessage({failed: String(e)}));
+const canvas = (w, h) => new OffscreenCanvas(w, h).getContext('2d', {willReadFrequently: true}), pane = canvas(EYE, EYE); pane.imageSmoothingQuality = 'high'; let full = null;
+// q: {finger, W, H, K, s, size}: the image is the picture W x H reduced by s. size: {card: four corners, about, ring: where a ring lies, if one is measured}: then the image is whole, and something is measured on it
+onmessage = async ({data: {id, image, q}}) => {
+  const sight = await ready, t = performance.now(), cut = set => { pane.setTransform(1, 0, 0, 1, 0, 0); pane.fillStyle = '#888'; pane.fillRect(0, 0, EYE, EYE); set(pane); pane.drawImage(image, 0, 0); return pane.getImageData(0, 0, EYE, EYE).data; }; let out = [], eye = 0, size = null;
+  try {
+    const h = q.size?.ring ? null : sight.hand(cut, q), t1 = performance.now(); if (h) out = [{...h, eye: sight.ring(cut, h, q)}]; eye = performance.now() - t1;
+    if (q.size) size = measure(image, q, out[0]);
+  } catch (e) { console.error(e); }
+  image.close(); postMessage({id, out, ms: performance.now() - t, eye, size});
+};
+function measure(image, {W, H, K, finger, size}, hand) {
+  if (full?.canvas.width !== W || full.canvas.height !== H) full = canvas(W, H); full.drawImage(image, 0, 0, W, H); const I = {d: full.getImageData(0, 0, W, H).data, w: W, h: H}, card = findCard(I, size.card, K); if (!card) return null;
+  if (size.ring) return {card: card.corners, ring: ringOnTable(I, size.ring, card, K)}; if (!hand) return {card: card.corners};
+  // the finger where a ring sits, then its knuckle, both on the picture itself
+  const at = p => [K.f * p[0] / p[2] + K.cx, K.f * p[1] / p[2] + K.cy], e = hand.eye, c = at(e.ray), d = at(e.ray.map((v, k) => v + .02 * e.d[k])), l = Math.hypot(d[0] - c[0], d[1] - c[1]), way = [(d[0] - c[0]) / l, (d[1] - c[1]) / l], half = e.half * K.f, [a, b, z] = [0, 1, 2].map(k => hand.px[finger + k]), n = Math.hypot(z[0] - a[0], z[1] - a[1]), wayK = [(z[0] - a[0]) / n, (z[1] - a[1]) / n];
+  return {card: card.corners, base: width(I, {c, e: way, half, len: .55 * half}, card, K), knuckle: width(I, {c: b, e: wayK, half, len: .35 * half}, card, K)};
+}
