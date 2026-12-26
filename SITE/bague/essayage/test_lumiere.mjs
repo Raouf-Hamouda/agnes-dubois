@@ -1,0 +1,7 @@
+// node test_lumiere.mjs : the light found on a shaded hand is the one that lit it
+import assert from 'node:assert'; import {lightFromHand} from './lumiere.mjs'; import {norm, dot, cross, sub, add, mul, project, backProject} from './pose.mjs';
+const K = {f: 1100, cx: 640, cy: 360}, P = Array.from({length: 21}, () => [0, 0, .4]); [5, 9, 13, 17].forEach((m, q) => { for (let i = 0; i < 4; i++) P[m + i] = [-.035 + q * .022 + i * .004 * (q - 1.5), .02 - i * .024, .4 + i * i * .004]; });
+let worst = 0; for (const L of [[0, -.8, -.6], [-.7, -.3, -.6], [.8, 0, -.6], [.3, .6, -.7]].map(norm)) {
+  const look = (x, y) => { let best = null; for (const m of [5, 9, 13, 17]) for (let i = 0; i < 2; i++) { const a = P[m + i], v = sub(P[m + i + 1], a), d = norm(v); for (let t = 0; t <= 1; t += .1) { const c = add(a, mul(v, t)), p = backProject(x, y, c[2], K), o = sub(p, c), q = sub(o, mul(d, dot(o, d))), h = Math.hypot(...q) / .0095; if (h < 1 && Math.abs(dot(o, d)) < .004 && (!best || h < best.h)) { const e = norm(mul(c, -1)), f = norm(sub(e, mul(d, dot(e, d)))); best = {h, n: norm(add(mul(q, 1 / .0095), mul(f, Math.sqrt(1 - h * h))))}; } } } return best && .3 * (.45 + .7 * Math.max(0, dot(best.n, L))) * (1 + .1 * Math.sin(x * 9 + y * 7)); };
+  const r = lightFromHand(P, .0095, K, look), a = Math.acos(dot(r.dir, L)) * 57.3; worst = Math.max(worst, a); console.log('light off by', a.toFixed(0), 'deg, force', r.force.toFixed(2), 'readings', r.n);
+} assert(worst < 30, 'light not found');
