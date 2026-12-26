@@ -465,3 +465,17 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
 /* try-on: the way back, where the name stands on the other pages */
 .page-essai .entete .nom { visibility: hidden; }
 .retour { position: fixed; z-index: 11; left: var(--m); top: calc(env(safe-area-inset-top) + 8px); width: 44px; height: 44px; display: grid; place-content: center; border: 1px solid; border-radius: 50%; background: #fff; }
+
+/* ------------------------------------------------------------ the edges of the window
+   The page stops at its first and at its last line: nothing is pulled out beyond them. */
+html, body { overscroll-behavior-y: none; }
+.menu { overscroll-behavior: contain; }
+/* An iPhone shows the page behind the clock and behind its own bar, unless something is pinned to that edge: then it paints a plain band there and keeps it.
+   So on a phone the header stands seven points lower, only its ground reaches the edge, and once it has gone away it is really gone. */
+@media (max-width: 800px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
+  .entete { top: 7px; padding-top: max(0px, calc(env(safe-area-inset-top) - 1px)); background: none; transition: transform .6s var(--ressort), display .6s allow-discrete; }
+  .entete::before { content: ''; position: absolute; z-index: -1; inset: -7px 0 0; background: #fff; }
+  .page-accueil .entete.haut::before { inset: 0; opacity: 0; }
+  .entete.cache:not(:focus-within) { transform: translateY(-130%); display: none; }
+  @starting-style { .entete { transform: translateY(-130%); } .entete.haut { transform: none; } }
+}

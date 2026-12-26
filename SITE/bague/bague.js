@@ -5,10 +5,10 @@
 //   ring.dispose();
 // The background is transparent and the ring fits its container. Drag, touch or arrow keys turn it.
 import * as THREE from './vendor/three.module.min.js';
-import {bille} from '../js/bille.js?v=1798240970';
-import {hardware, watch} from '../js/gpu.js?v=1798240970';
-import {pousse} from '../js/pousse.js?v=1798240970';
-import {MeshoptDecoder} from '../js/meshopt.js?v=1798240970';
+import {bille} from '../js/bille.js?v=1798269778';
+import {hardware, watch} from '../js/gpu.js?v=1798269778';
+import {pousse} from '../js/pousse.js?v=1798269778';
+import {MeshoptDecoder} from '../js/meshopt.js?v=1798269778';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const here = f => new URL(f, import.meta.url).href;
