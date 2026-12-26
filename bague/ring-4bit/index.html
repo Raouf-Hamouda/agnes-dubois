@@ -22,6 +22,8 @@
   #cadre { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #cadre * { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; filter: drop-shadow(0 0 3px #0008); } #cadre[data-found=true] path { stroke: #1c39bb; }
   #etat { max-width: min(440px, 100%); margin: 0; padding: 10px 18px; border-radius: 22px; background: #fff; text-align: center; text-wrap: balance; }
+  #reglages { display: flex; flex-direction: column; align-items: center; gap: 10px; } #reglages button { min-height: 44px; } #ajuste button { width: 44px; padding: 0; font-size: 22px; line-height: 1; } #ajuste button:disabled { opacity: .35; cursor: default; }
+  #tour { min-width: 104px; padding: 9px 12px; border-radius: 999px; background: #fff; text-align: center; box-sizing: border-box; }
   #etat:empty { visibility: hidden; }
   @media (max-width: 380px) { button { padding: 0 15px; } .barre { gap: 8px; } }
 </style>
@@ -31,6 +33,8 @@
 <main id="accueil"><div id="jouet" style="width:min(460px,92vw);height:min(460px,56svh)"></div><p style="margin:-16px 0 0;color:#666c74">Tournez la bague.</p><button id="commencer" type="button">Essayer la bague</button></main>
 <svg id="cadre" preserveAspectRatio="xMidYMid slice" aria-hidden="true" hidden><path/><circle/></svg>
 <div id="bas"><p id="etat" role="status" aria-live="polite"></p>
+<div id="reglages" hidden><div class="barre" id="doigts" role="group" aria-label="Doigt"><button type="button" data-doigt="5">Index</button><button type="button" data-doigt="9">Majeur</button><button type="button" data-doigt="13">Annulaire</button></div>
+<div class="barre" id="ajuste" role="group" aria-label="Taille de la bague"><button id="moins" type="button" aria-label="Bague plus petite">−</button><output id="tour" aria-live="polite">Ajustée</output><button id="plus" type="button" aria-label="Bague plus grande">+</button></div></div>
 <div id="barre" class="barre" hidden><button id="taille" type="button">Ma taille</button><button id="photo" type="button" aria-label="Prendre la photo"></button><button id="camera" type="button" hidden>Caméra</button></div>
 <div id="cliche" class="barre" hidden><button id="garder" type="button">Enregistrer</button><button id="reprendre" type="button">Reprendre</button></div>
 <div id="mesure" class="barre" hidden><button id="par-main" type="button">Ma main</button><button id="par-bague" type="button">Une bague</button><button id="fermer" type="button">Fermer</button></div></div>
