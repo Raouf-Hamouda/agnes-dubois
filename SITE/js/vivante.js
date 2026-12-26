@@ -1,8 +1,8 @@
 // The opening ring, alive. The 3D model, seen by the very same camera as the photograph,
 // is drawn along its own line, then follows the pointer and turns under the hand.
-import {bille} from './bille.js?v=1798271751';
-import {orbit, tour} from './orbite.js?v=1798271751';
-import {watch} from './gpu.js?v=1798271751';
+import {bille} from './bille.js?v=1798271911';
+import {orbit, tour} from './orbite.js?v=1798271911';
+import {watch} from './gpu.js?v=1798271911';
 const FACE = {r: [1.9549158625620489, -0.030956677321919288, 0.050705251389451755], t: [-0.396812818625492, 2.127438303047622, 129.29828444617777], f: 2687.548648869512, w: 1000, h: 1500};
 
 export async function wake(figure) {
