@@ -37,7 +37,7 @@ export function orbit(THREE, ring) {
 }
 
 /** The turn itself: `step(now)` gives {yaw, angle, force}, or null when nothing plays. A few turns, until a hand takes the ring. */
-export function tour(ask, {length = 3400, wait = 7000, times = 4} = {}) {
+export function tour(ask, {length = 3800, wait = 7000, times = 4} = {}) {
   let t0 = 0, left = times, timer = 0, over = false;
   const play = () => { if (over || t0) return; t0 = performance.now(); left--; ask(); };
   return {
