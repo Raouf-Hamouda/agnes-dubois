@@ -1,5 +1,5 @@
 // Page of a piece: stones, live ring.
-import {start} from './fil.js?v=1798270905';
+import {start} from './fil.js?v=1798271751';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,7 +12,7 @@ for (const b of beads) b.addEventListener('click', () => {
   if (!f) return;
   const top = f.getBoundingClientRect().top + scrollY - innerHeight * .14;
   scrollTo({top, behavior: calm ? 'auto' : 'smooth'});
-  figs.forEach(x => x.classList.toggle('retrait', x !== f));
+  figs.forEach(x => x.classList.toggle('retrait', !x.dataset.p.split(' ').includes(b.dataset.p)));
   clearTimeout(window.rest);
   window.rest = setTimeout(() => figs.forEach(x => x.classList.remove('retrait')), 1800);
 });
