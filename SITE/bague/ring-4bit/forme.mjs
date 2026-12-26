@@ -1,0 +1,16 @@
+// The shape of the hand: from the 21 points of the reader to the hand in space, and how each finger is turned. No picture goes in, only the points and which hand it is, so no skin, no light can fool it.
+// Taught on 800,000 poses of a drawn hand, with the faults of the reader added (workshop: ATELIER_ESSAYAGE/doigt/ecole_forme.py).
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const n = Math.hypot(...v) || 1; return v.map(a => a / n); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], KNUCKLES = [5, 9, 13, 17];
+export async function openShape(file) {
+  const b = typeof file === 'string' ? await (await fetch(file)).arrayBuffer() : file, n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), I = new Int8Array(b, 4 + n), f = new Float32Array(b.slice(4 + n + h.floats));
+  const L = h.layers.map(l => { const W = new Float32Array(l.o * l.i); for (let o = 0; o < l.o; o++) for (let i = 0; i < l.i; i++) W[o * l.i + i] = I[l.at + o * l.i + i] * f[l.f + o]; return {...l, W, b: f.subarray(l.f + l.o, l.f + 2 * l.o)}; });
+  const mix = (x, {W, b, o, i}) => { const y = new Float32Array(o); for (let r = 0; r < o; r++) { let s = b[r]; const at = r * i; for (let k = 0; k < i; k++) s += W[at + k] * x[k]; y[r] = s; } return y; }, up = y => y.map(v => v > 0 ? v : 0), think = x => { let y = up(mix(x, L[0])); for (const l of L.slice(1, -1)) { const z = mix(y, l); y = y.map((v, k) => v + (z[k] > 0 ? z[k] : 0)); } return mix(y, L.at(-1)); };
+  // p: 21 points in pixels, left: which hand -> P: the 21 points in space, the roots of the fingers at a distance of one; fingers: {d: direction, dor: back, doubt} for index, middle, ring, little
+  const see = (p, K, left) => {
+    const q = p.map(([x, y]) => [(x - K.cx) / K.f, (y - K.cy) / K.f, 1]), z = unit([0, 1].map(k => [0, ...KNUCKLES].reduce((s, i) => s + q[i][k] / 5, 0)).concat(1)), e1 = unit([z[2] * (1 + z[2]) + z[1] * z[1], -z[0] * z[1], -z[0] * (1 + z[2])]), e2 = cross(z, e1), m = left ? 1 : -1;  // seen straight; a right hand is a left one in a mirror
+    const s = q.map(r => { const w = dot(r, z); return [m * dot(r, e1) / w, dot(r, e2) / w]; }), t = [0, 1].map(k => KNUCKLES.reduce((a, i) => a + s[i][k] / 4, 0) - s[0][k]), l = Math.hypot(...t) || 1, c = -t[1] / l, d = t[0] / l, g = s.map(([a, b]) => [c * a + d * b, -d * a + c * b]), o = [0, 1].map(k => g.reduce((a, v) => a + v[k] / 21, 0)), size = g.reduce((a, v) => a + Math.hypot(v[0] - o[0], v[1] - o[1]) / 21, 0);
+    const x = new Float32Array(43); g.forEach((v, i) => { x[2 * i] = (v[0] - o[0]) / size; x[2 * i + 1] = (v[1] - o[1]) / size; }); x[42] = Math.log(size) + 1.5; const a = think(x), back = (u, v, w) => { const X = m * (c * u - d * v), Y = d * u + c * v; return [0, 1, 2].map(k => X * e1[k] + Y * e2[k] + w * z[k]); };
+    return {P: q.map((r, i) => { const w = Math.max(.3, 1 + a[i] * size) / dot(r, z); return r.map(v => v * w); }), fingers: [0, 1, 2, 3].map(k => { const D = unit(back(...a.subarray(21 + 6 * k, 24 + 6 * k))), u = unit(back(...a.subarray(24 + 6 * k, 27 + 6 * k))), lat = unit(cross(D, u)); return {d: D, lat, dor: cross(lat, D), doubt: Math.exp(Math.min(3, a[45 + k]) / 2)}; }), x, a};
+  };
+  return {see};
+}
