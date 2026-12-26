@@ -248,9 +248,10 @@ html:not(.fil-actif) .menu-pierres > div::before { top: 24px; height: 2.5px; }
 .types { display: flex; flex-wrap: wrap; gap: .1em 1.7em; padding: calc(var(--pres) * .8) var(--m) 0; }
 .types button { color: var(--gris); padding: 9px 0; transition: color .3s; }
 .types button:hover, .types .ici { color: var(--encre); }
-.rail { position: relative; margin-top: calc(var(--u) * 1.6); height: 48px; z-index: 3; }
-.rail > div { position: absolute; inset: 0 var(--m); display: flex; gap: calc((100% - var(--n) * max(26px, calc(2.5 * var(--1cqw)))) / (var(--n) - 1)); align-items: center; }
-.rail .pierre { flex: none; }
+.rail { --perle: calc((100cqw - 2 * var(--m)) / var(--n, 33) - max(8px, .62cqw)); position: relative; margin-top: calc(var(--u) * 1.6); height: 48px; z-index: 3; }
+.rail > div { position: absolute; inset: 0 var(--m); display: flex; gap: calc((100% - var(--n) * var(--perle)) / (var(--n) - 1)); align-items: center; }
+.rail .pierre { flex: none; width: var(--perle); min-width: 0; }
+.rail .pierre.part { position: absolute; top: 50%; z-index: -1; margin-top: calc(var(--perle) / -2); pointer-events: none; }
 .rail .pierre[hidden] { display: none; }
 .pierre { background: #fff; width: calc(2.5 * var(--1cqw)); min-width: 26px; aspect-ratio: 1; border-radius: 50%; transition: transform .5s var(--ressort); position: relative; }
 .pierre::after { content: ''; position: absolute; inset: calc((var(--doigt) - 34px) / -2); }
@@ -427,7 +428,7 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
   .types button { flex: none; min-width: var(--doigt); padding: 10px 0; text-align: left; }
   .rail { margin-top: 10px; }
   .rail > div { inset: 0; overflow-x: auto; justify-content: flex-start; gap: 18px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
-  .rail .pierre { flex: none; width: 34px; }
+  .rail { --perle: 34px; }
   .page .rail-nom { margin-top: 6px; }
   .grille { grid-template-columns: 1fr 1fr; gap: 20px 12px; padding-top: 44px; }
   .tuile > span:last-child { margin-top: 6px; }
@@ -486,4 +487,10 @@ html, body { overscroll-behavior-y: none; }
   .page-accueil .entete.haut::before { inset: 0; opacity: 0; }
   .entete.cache:not(:focus-within) { transform: translateY(-130%); display: none; }
   @starting-style { .entete { transform: translateY(-130%); } .entete.haut { transform: none; } }
+}
+
+/* a finger, or a window without the room for every stone: the row slides */
+@media (hover: none) and (min-width: 801px), (min-width: 801px) and (max-width: 1180px) {
+  .rail { --perle: 34px; }
+  .rail > div { inset: 0; overflow-x: auto; gap: 16px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
 }

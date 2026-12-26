@@ -1,5 +1,5 @@
 // Catalogue: two filters, the kind of jewel and the stone. Pieces glide to their new place.
-import {start} from './fil.js?v=1798270905';
+import {start} from './fil.js?v=1798271751';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,8 +43,8 @@ function apply(first) {
   if (empty) empty.hidden = n > 0;
   types.forEach(b => { const on = b.dataset.t === state.t; b.classList.toggle('ici', on); b.setAttribute('aria-pressed', on); });
   stones.forEach(b => { const on = b.dataset.p === state.p; b.classList.toggle('ici', on); b.setAttribute('aria-pressed', on); });
-  thread(first);
   document.querySelector('.rail')?.classList.toggle('choix', !!state.p);
+  thread(first);
   centre(types.find(b => b.dataset.t === state.t), !first);
   centre(stones.find(b => b.dataset.p === state.p), !first);
   say(stones.find(b => b.dataset.p === state.p));
@@ -63,16 +63,41 @@ function apply(first) {
   }
 }
 
-// Only the stones this kind of jewel is made with stay on the wire. The others leave, the rest slide together.
+// Only the stones this kind of jewel is made with stay on the wire. The others run off along it to the right, the ones that stay
+// slide together, and the new ones are threaded on from the right, one after the other. The wire trembles where they pass.
+const rail = document.querySelector('.rail'), SLIDE = 'cubic-bezier(.19,1,.22,1)';
+let ghosts = [];
 function thread(first) {
-  const was = new Map(stones.filter(b => !b.hidden).map(b => [b, b.getBoundingClientRect().left]));
+  const row = stones[0]?.parentElement;
+  if (!row) return;
+  const place = new Map(stones.filter(b => !b.hidden).map(b => [b, b.getBoundingClientRect()])), edge = innerWidth;
   let changed = false;
   for (const b of stones) { const off = !exists(state.t, b.dataset.p); if (off !== b.hidden) changed = true; b.hidden = off; if (!first || off) b.classList.add('passe'); }
-  if (!changed || first || calm) return;
+  if (!changed || first) return;
+  row.scrollLeft = 0;
+  if (calm) return;
+  ghosts.forEach(g => g.remove());
+  const box = rail.getBoundingClientRect(), gone = [...place].filter(([b, r]) => b.hidden && r.left < edge && r.right > 0).reverse();
+  ghosts = gone.map(([b, r], i) => {
+    const g = b.cloneNode(true);
+    g.hidden = false; g.tabIndex = -1; g.className = 'pierre part passe'; g.setAttribute('aria-hidden', 'true');
+    g.style.cssText = `left:${r.left - box.left}px;width:${b.offsetWidth || r.width}px`;
+    rail.append(g);
+    g.animate([{translate: '0'}, {translate: `${edge - r.left + 60}px`}], {duration: 560, delay: Math.min(i * 22, 260), easing: 'cubic-bezier(.6,0,.85,.35)', fill: 'both'}).finished.then(() => g.remove(), () => {});
+    return g;
+  });
+  let late = 0;
+  const wait = gone.length ? 200 : 0;
   for (const b of stones) if (!b.hidden) {
-    const from = was.has(b) ? was.get(b) - b.getBoundingClientRect().left : innerWidth * .6;
-    if (Math.abs(from) > 1) b.animate([{translate: `${from}px`}, {translate: '0'}], {duration: 900, easing: 'cubic-bezier(.19,1,.22,1)'});
+    const r = b.getBoundingClientRect(), was = place.get(b);
+    b.getAnimations().forEach(x => { if (x.id === 'fil') x.cancel(); });
+    if (r.left > edge && !was) continue;
+    const from = was ? was.left - r.left : edge - r.left + 60;
+    if (Math.abs(from) < 1) continue;
+    b.animate([{translate: `${from}px`}, {translate: '0'}], {id: 'fil', duration: was ? 950 : 1100, delay: was ? wait : wait + Math.min(late++ * 38, 700), easing: SLIDE, fill: 'backwards'});
   }
+  const y = box.top + box.height / 2 + scrollY, beat = x => window.fil?.touchWire?.({x, y: y - window.fil.top - 7}, {x, y: y - window.fil.top + 7});
+  setTimeout(beat, 120, innerWidth * .72); setTimeout(beat, 420, innerWidth * .38);
 }
 
 function say(b) {
