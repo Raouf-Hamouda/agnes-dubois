@@ -1,10 +1,10 @@
 // One silver wire for the whole page. The layout carries invisible markers and photos; this module threads a single
 // path through them, moves the wire along it with the scroll, and lets each drawn jewel become its photograph.
-import {Silver, buildWire, lower} from './argent.js?v=1798269778';
-import {watch} from './gpu.js?v=1798269778';
+import {Silver, buildWire, lower} from './argent.js?v=1798270905';
+import {watch} from './gpu.js?v=1798270905';
 
 const STEP = 3, LIFT = 3;
-const ARRIVAL = 900, DRAWING = 3600;
+const ARRIVAL = 650, DRAWING = 1900;
 const RAD = Math.PI / 180;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = t => t * t * (3 - 2 * t);
@@ -253,7 +253,7 @@ export class Fil {
     if (auto) {
       if (scroll > this.vh * .5) { this.finish(auto, true); busy = true; } else {
         busy = true;
-        auto.t0 ??= now + 200;
+        auto.t0 ??= now + 60;
         const t = clamp((now - auto.t0) / ARRIVAL);
         this.head = head = auto.sIn * outCubic(t) * .999; tail = 0;
         // The wire waits at the point of the ring until the model is there, then goes on as the ring itself.

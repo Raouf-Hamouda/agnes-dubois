@@ -22,7 +22,7 @@ const shut = () => {
   box.classList.add('part');
   setTimeout(() => { box.close(); }, calm ? 0 : 320);
 };
-const opener = document.querySelector('.ouvrir'), wiring = () => import('./menu.js?v=1798269778');
+const opener = document.querySelector('.ouvrir'), wiring = () => import('./menu.js?v=1798270905');
 opener.addEventListener('pointerdown', () => { if (root.classList.contains('fil-actif')) wiring().catch(() => {}); });
 opener.addEventListener('click', async () => {
   box.showModal();
@@ -89,3 +89,23 @@ for (const a of document.querySelectorAll('.corde')) {
   a.addEventListener('pointerenter', pluck);
   a.addEventListener('focus', pluck);
 }
+
+// A photo that waits behind another (the second view of a tile) may only show once it has arrived.
+const ready = i => i.closest('.autre')?.classList.add('la');
+for (const i of document.querySelectorAll('.autre img')) if (i.complete && i.naturalWidth) ready(i); else i.addEventListener('load', () => ready(i), {once: true});
+
+// The pressed picture travels to the page of its piece. That page also gets the photo already on this screen, to show until the large one is there.
+const named = [];
+const unname = () => { for (const i of named.splice(0)) i.style.viewTransitionName = ''; };
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !/\/creations\/[^/]+\/$/.test(a.pathname)) return;
+  const all = [...a.querySelectorAll('img')].filter(i => i.complete && i.naturalWidth > 1), seen = all.filter(i => i.checkVisibility?.({opacityProperty: true, visibilityProperty: true}) ?? true), p = seen[seen.length - 1];
+  if (!p) return;
+  try { sessionStorage.setItem('photo', JSON.stringify(all.map(i => i.currentSrc))); } catch {}
+  unname();
+  for (const i of document.querySelectorAll('.fiche-photos figure:first-of-type img')) { i.style.viewTransitionName = 'none'; named.push(i); }
+  p.style.viewTransitionName = 'bijou';
+  named.push(p);
+});
+addEventListener('pageshow', e => { if (e.persisted) setTimeout(unname, 1200); });

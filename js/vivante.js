@@ -1,7 +1,8 @@
 // The opening ring, alive. The 3D model, seen by the very same camera as the photograph,
 // is drawn along its own line, then follows the pointer and turns under the hand.
-import {bille} from './bille.js?v=1798269778';
-import {watch} from './gpu.js?v=1798269778';
+import {bille} from './bille.js?v=1798270905';
+import {orbit, tour} from './orbite.js?v=1798270905';
+import {watch} from './gpu.js?v=1798270905';
 const FACE = {r: [1.9549158625620489, -0.030956677321919288, 0.050705251389451755], t: [-0.396812818625492, 2.127438303047622, 129.29828444617777], f: 2687.548648869512, w: 1000, h: 1500};
 
 export async function wake(figure) {
@@ -23,6 +24,8 @@ export async function wake(figure) {
   turn.add(ring);
   stand.add(turn);
   scene.add(stand);
+  const floor = orbit(THREE, ring);
+  stand.add(floor.group);
 
   let sharp = 2.5, chained = false;
   const slow = watch(() => { if (sharp > 1.5) { sharp = 1.5; fit(); } });
@@ -34,10 +37,12 @@ export async function wake(figure) {
   canvas.className = 'vif eloge';
   figure.after(canvas);
   fit();
+  floor.set(0, 1);
   for (const v of [.5, 1, 0]) { setProgress(v); renderer.compile(scene, cam); renderer.render(scene, cam); }  // everything is ready before the first stroke
+  floor.set(0, 0);
   renderer.render(scene, cam);
 
-  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll;
+  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll, shown = false, turned = 0;
   const step = now => {
     raf = 0;
     const dt = Math.min(.05, (now - last) / 1000 || .016);
@@ -48,12 +53,15 @@ export async function wake(figure) {
     const k = 1 - Math.exp(-dt * (held ? 18 : 5));
     yaw += (gy + own - yaw) * k;
     pitch += (gp - pitch) * k;
-    turn.rotation.set(pitch, 0, yaw);
+    const show = trip.step(now);
+    if (show) { turned = show.yaw; floor.set(show.angle, show.force); }
+    turn.rotation.set(pitch, 0, yaw + turned);
     const rolling = free && (roll ||= bille(ring))(dt);
     renderer.render(scene, cam);
-    if (rolling || Math.abs(gy + own - yaw) + Math.abs(gp - pitch) + Math.abs(spin) > 4e-4) { chained = true; ask(); }
+    if (show || rolling || Math.abs(gy + own - yaw) + Math.abs(gp - pitch) + Math.abs(spin) > 4e-4) { chained = true; ask(); }
   };
   const ask = () => { if (!raf && seen) { raf = requestAnimationFrame(step); } };
+  const trip = tour(ask);
   addEventListener('pointermove', e => {
     if (!free) return;
     if (held) {
@@ -68,11 +76,12 @@ export async function wake(figure) {
     }
     ask();
   }, {passive: true});
-  canvas.addEventListener('pointerdown', e => { if (!free) return; held = {x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; canvas.classList.add('tenu'); });
+  canvas.addEventListener('pointerdown', e => { if (!free) return; held = {x: e.clientX, y: e.clientY, t: e.timeStamp}; spin = 0; own += turned; yaw += turned; turned = 0; trip.stop(); floor.set(0, 0); canvas.classList.add('tenu'); ask(); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (held) { held = null; canvas.classList.remove('tenu'); ask(); } });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) ask(); }).observe(canvas);
   new ResizeObserver(() => { fit(); renderer.render(scene, cam); }).observe(figure);
 
   figure.classList.add('vivant'); canvas.classList.add('la');
-  return {draw(v) { setProgress(v); renderer.render(scene, cam); }, free() { free = true; }};
+  // the ring starts to turn while its last lines are still being drawn
+  return {draw(v) { setProgress(v); if (v > .5 && !shown) { shown = true; trip.play(); } ask(); }, free() { free = true; ask(); }};
 }

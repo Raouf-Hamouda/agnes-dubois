@@ -1,11 +1,14 @@
 // Catalogue: two filters, the kind of jewel and the stone. Pieces glide to their new place.
-import {start} from './fil.js?v=1798269778';
+import {start} from './fil.js?v=1798270905';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tiles = [...document.querySelectorAll('.tuile')], state = {t: '', p: ''};
 const types = [...document.querySelectorAll('.types button')], stones = [...document.querySelectorAll('.rail .pierre')], label = document.querySelector('.rail-nom');
 const data = document.getElementById('versions'), versions = data ? JSON.parse(data.textContent) : {};
+// A stone belongs to a kind of jewel only if a piece of that kind is really made with it (data-q: the true pairs of the pieces that come in several kinds).
+const fits = (e, t, p) => (!t || e.dataset.t.split(' ').includes(t)) && (!p || e.dataset.p.split(' ').includes(p)) && (!t || !p || !e.dataset.q || e.dataset.q.split(' ').includes(`${p}|${t}`));
+const exists = (t, p) => tiles.some(e => fits(e, t, p));
 const empty = document.querySelector('.vide-message'), grid = document.querySelector('.grille');
 // On a phone the filters are lines that slide: the chosen one comes to the middle.
 const centre = (b, soft) => { const row = b?.parentElement; if (row && row.scrollWidth > row.clientWidth) row.scrollTo({left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: soft && !calm ? 'smooth' : 'auto'}); };
@@ -24,6 +27,8 @@ function dress(el) {
   const wide = (parseFloat(v.s.match(/width:([\d.]+)%/)?.[1]) || 100) / 100;
   extra.innerHTML = `<picture><source type="image/avif" srcset="${v.w.map(w => `${base}-${w}.avif ${w}w`).join(', ')}" sizes="(max-width:800px) calc((50vw - 26px) * ${wide}), ${Math.ceil(23 * wide)}vw"><img src="${base}.jpg" alt="" style="${v.s}"></picture>`;
   frame.append(extra);
+  const photo = extra.querySelector('img'), show = extra;
+  photo.decode().catch(() => {}).then(() => { if (photo.naturalWidth) show.classList.add('la'); });
 }
 
 function apply(first) {
@@ -31,13 +36,14 @@ function apply(first) {
   if (!calm && !first) for (const e of tiles) if (!e.hidden) { const b = e.getBoundingClientRect(); if (b.bottom > -300 && b.top < innerHeight + 300) before.set(e, b); }
   let n = 0;
   for (const e of tiles) {
-    const ok = (!state.t || e.dataset.t.split(' ').includes(state.t)) && (!state.p || e.dataset.p.split(' ').includes(state.p));
+    const ok = fits(e, state.t, state.p);
     e.hidden = !ok;
     if (ok) { n++; dress(e); }
   }
   if (empty) empty.hidden = n > 0;
   types.forEach(b => { const on = b.dataset.t === state.t; b.classList.toggle('ici', on); b.setAttribute('aria-pressed', on); });
   stones.forEach(b => { const on = b.dataset.p === state.p; b.classList.toggle('ici', on); b.setAttribute('aria-pressed', on); });
+  thread(first);
   document.querySelector('.rail')?.classList.toggle('choix', !!state.p);
   centre(types.find(b => b.dataset.t === state.t), !first);
   centre(stones.find(b => b.dataset.p === state.p), !first);
@@ -57,13 +63,25 @@ function apply(first) {
   }
 }
 
+// Only the stones this kind of jewel is made with stay on the wire. The others leave, the rest slide together.
+function thread(first) {
+  const was = new Map(stones.filter(b => !b.hidden).map(b => [b, b.getBoundingClientRect().left]));
+  let changed = false;
+  for (const b of stones) { const off = !exists(state.t, b.dataset.p); if (off !== b.hidden) changed = true; b.hidden = off; if (!first || off) b.classList.add('passe'); }
+  if (!changed || first || calm) return;
+  for (const b of stones) if (!b.hidden) {
+    const from = was.has(b) ? was.get(b) - b.getBoundingClientRect().left : innerWidth * .6;
+    if (Math.abs(from) > 1) b.animate([{translate: `${from}px`}, {translate: '0'}], {duration: 900, easing: 'cubic-bezier(.19,1,.22,1)'});
+  }
+}
+
 function say(b) {
   if (!label) return;
   label.textContent = b ? b.dataset.nom : '\u00a0';
   if (b) { const r = b.getBoundingClientRect(), w = label.offsetWidth; label.style.left = `${Math.min(Math.max(r.left + r.width / 2, w / 2 + 16), innerWidth - w / 2 - 16)}px`; }
 }
 
-types.forEach(b => b.addEventListener('click', () => { state.t = b.dataset.t; apply(); }));
+types.forEach(b => b.addEventListener('click', () => { state.t = b.dataset.t; if (state.p && !exists(state.t, state.p)) state.p = ''; apply(); }));
 stones.forEach(b => {
   b.addEventListener('click', () => { state.p = state.p === b.dataset.p ? '' : b.dataset.p; apply(); });
   b.addEventListener('pointerenter', () => say(b));
@@ -78,6 +96,3 @@ const read = () => {
   apply(true);
 };
 if (types.length) { read(); addEventListener('hashchange', read); }
-
-// The picture that is clicked becomes the first photo of the next page.
-for (const e of tiles) e.addEventListener('click', () => { const p = e.querySelector('.choisie img, .vue img'); if (p) p.style.viewTransitionName = 'bijou'; });
