@@ -1,5 +1,5 @@
 // Catalogue: two filters, the kind of jewel and the stone. Pieces glide to their new place.
-import {start} from './fil.js?v=1798271911';
+import {start} from './fil.js?v=1798273197';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,6 +106,8 @@ function say(b) {
   if (b) { const r = b.getBoundingClientRect(), w = label.offsetWidth; label.style.left = `${Math.min(Math.max(r.left + r.width / 2, w / 2 + 16), innerWidth - w / 2 - 16)}px`; }
 }
 
+// the name follows its stone while the row slides
+stones[0]?.parentElement.addEventListener('scroll', () => { if (state.p) say(stones.find(b => b.dataset.p === state.p)); }, {passive: true});
 types.forEach(b => b.addEventListener('click', () => { state.t = b.dataset.t; if (state.p && !exists(state.t, state.p)) state.p = ''; apply(); }));
 stones.forEach(b => {
   b.addEventListener('click', () => { state.p = state.p === b.dataset.p ? '' : b.dataset.p; apply(); });

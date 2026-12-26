@@ -405,7 +405,7 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
   .s-insoutenable .piece { width: calc(100 * var(--1cqw)); margin: 0 calc(var(--m) * -1); }
   .s-insoutenable .porte { aspect-ratio: 1.5; }
 
-  .bustes { display: flex; overflow-x: auto; gap: calc(4 * var(--1cqw)); margin: 24px calc(var(--m) * -1) 0; padding: 0 var(--m); scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding: 0 var(--m); overscroll-behavior-x: contain; }
+  .bustes { display: flex; overflow: auto hidden; gap: calc(4 * var(--1cqw)); margin: 24px calc(var(--m) * -1) 0; padding: 0 var(--m); scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding: 0 var(--m); overscroll-behavior-x: contain; }
   .bustes a { flex: none; width: calc(72 * var(--1cqw)); scroll-snap-align: start; }
   .curseur { display: block; position: absolute; z-index: 4; left: var(--m); bottom: -14px; width: 28px; height: 28px; border-radius: 50%; box-shadow: 1px 2px 3px rgb(26 32 44 / .28); translate: calc(var(--k, 0) * (calc(100 * var(--1cqw)) - var(--m) * 2 - 28px)) 0; }
   .fil-actif .curseur { transition: transform 1.2s var(--ressort), opacity .2s; }
@@ -422,12 +422,12 @@ blockquote footer { color: var(--gris); margin-top: .5em; }
   .pied p:last-child { grid-column: 1 / -1; color: var(--gris); }
 
   .tete, .fiche-tete { padding-top: calc(env(safe-area-inset-top) + 74px); }
-  .types { position: sticky; top: var(--sous-tete, calc(env(safe-area-inset-top) + 57px)); z-index: 6; flex-wrap: nowrap; overflow-x: auto; gap: 24px; margin-top: 4px; padding: 2px var(--m); background: #fff; scrollbar-width: none; overscroll-behavior-x: contain; transition: top .6s var(--ressort); }
+  .types { position: sticky; top: var(--sous-tete, calc(env(safe-area-inset-top) + 57px)); z-index: 6; flex-wrap: nowrap; overflow: auto hidden; gap: 24px; margin-top: 4px; padding: 2px var(--m); background: #fff; scrollbar-width: none; overscroll-behavior-x: contain; transition: top .6s var(--ressort); }
   .types::after { content: ''; position: sticky; right: calc(var(--m) * -1); flex: none; width: 60px; margin-left: -60px; background: linear-gradient(90deg, #fff0, #fff); pointer-events: none; }
   .entete.cache ~ main { --sous-tete: env(safe-area-inset-top); }
   .types button { flex: none; min-width: var(--doigt); padding: 10px 0; text-align: left; }
   .rail { margin-top: 10px; }
-  .rail > div { inset: 0; overflow-x: auto; justify-content: flex-start; gap: 18px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail > div { inset: -16px 0; overflow: auto hidden; justify-content: flex-start; gap: 18px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
   .rail { --perle: 34px; }
   .page .rail-nom { margin-top: 6px; }
   .grille { grid-template-columns: 1fr 1fr; gap: 20px 12px; padding-top: 44px; }
@@ -492,5 +492,7 @@ html, body { overscroll-behavior-y: none; }
 /* a finger, or a window without the room for every stone: the row slides */
 @media (hover: none) and (min-width: 801px), (min-width: 801px) and (max-width: 1180px) {
   .rail { --perle: 34px; }
-  .rail > div { inset: 0; overflow-x: auto; gap: 16px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail > div { inset: -16px 0; overflow: auto hidden; gap: 16px; padding: 0 var(--m); scrollbar-width: none; overscroll-behavior-x: contain; }
 }
+
+/* A row that slides sideways never moves up or down: an iPhone would let a finger pull its content off the wire, and could leave it there (overflow: auto hidden, above). */
