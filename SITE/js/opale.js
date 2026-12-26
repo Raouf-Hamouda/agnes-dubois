@@ -1,5 +1,5 @@
 // The opal of Sixième sens, drawn live: a milky sphere whose fire moves with the light. It hangs from the gold ring of the photograph.
-import {hardware} from './gpu.js?v=1798273197';
+import {hardware} from './gpu.js?v=1798273697';
 
 const FRAG = `#version 300 es
 precision highp float; in vec2 p; out vec4 o; uniform vec2 tilt; uniform vec3 g; uniform float px;

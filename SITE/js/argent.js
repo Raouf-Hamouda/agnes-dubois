@@ -1,7 +1,7 @@
 // Silver wire renderer. A wire is a ribbon facing the page; the round section, the light of the studio and the
 // antialiasing are computed in the shader, so the metal stays sharp at any size without any texture.
 
-import {hardware} from './gpu.js?v=1798273197';
+import {hardware} from './gpu.js?v=1798273697';
 
 const VERT = `#version 300 es
 precision highp float;

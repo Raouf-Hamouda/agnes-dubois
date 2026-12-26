@@ -1,10 +1,10 @@
 // One silver wire for the whole page. The layout carries invisible markers and photos; this module threads a single
 // path through them, moves the wire along it with the scroll, and lets each drawn jewel become its photograph.
-import {Silver, buildWire, lower} from './argent.js?v=1798273197';
-import {watch} from './gpu.js?v=1798273197';
+import {Silver, buildWire, lower} from './argent.js?v=1798273697';
+import {watch} from './gpu.js?v=1798273697';
 
 const STEP = 3, LIFT = 3;
-const ARRIVAL = 650, DRAWING = 1900;
+const ARRIVAL = 900, DRAWING = 3200;
 const RAD = Math.PI / 180;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = t => t * t * (3 - 2 * t);
@@ -210,12 +210,12 @@ export class Fil {
     return K[K.length - 1][1];
   }
 
-  // Fastest speed of the tip, in pixels per second: quick between two scenes, calm in a jewel, quicker again when the visitor has gone on.
+  // Fastest speed of the tip, in pixels per second: quick between two scenes, calm in a jewel, and hardly quicker when the visitor goes on.
   pace(scroll, gap) {
-    const quick = Math.max(9000, gap * 6), p = this.pieces.find(q => !q.auto && q.state === 'idle' && this.head < q.sEnd);
+    const wide = Math.max(this.vh, innerWidth * .7), quick = this.pieces.length ? Math.min(wide * 4, Math.max(wide * 2.6, gap * 2.2)) : Math.max(9000, gap * 6), p = this.pieces.find(q => !q.auto && q.state === 'idle' && this.head < q.sEnd);
     if (!p) return quick;
-    const calm = (p.sEnd - p.sIn) / 1, gone = clamp((scroll - p.leave) / (this.vh * .45)), near = smooth(clamp((this.head - p.sIn + 700) / 700));
-    return quick + (calm + (quick - calm) * gone * gone - quick) * near;
+    const calm = (p.sEnd - p.sIn) / 2.2, gone = clamp((scroll - p.leave) / (this.vh * .45)), near = smooth(clamp((this.head - p.sIn + 700) / 700));
+    return quick + (calm * (1 + .6 * gone) - quick) * near;
   }
 
   // The tail: it lets go of the previous jewel and slides into the next one while the head finishes it.

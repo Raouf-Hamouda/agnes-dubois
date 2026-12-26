@@ -1,7 +1,7 @@
 // Phone menu. The wire underlines the button, runs straight down the margin and threads the stones,
 // which slide along it, bend included.
-import {Silver, buildWire, lower} from './argent.js?v=1798273197';
-import {curve} from './fil.js?v=1798273197';
+import {Silver, buildWire, lower} from './argent.js?v=1798273697';
+import {curve} from './fil.js?v=1798273697';
 
 const BEND = 40, REACH = 66, DRAW = 1500;
 let silver = null;
