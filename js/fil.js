@@ -1,7 +1,7 @@
 // One silver wire for the whole page. The layout carries invisible markers and photos; this module threads a single
 // path through them, moves the wire along it with the scroll, and lets each drawn jewel become its photograph.
-import {Silver, buildWire, lower} from './argent.js?v=1798240970';
-import {watch} from './gpu.js?v=1798240970';
+import {Silver, buildWire, lower} from './argent.js?v=1798269778';
+import {watch} from './gpu.js?v=1798269778';
 
 const STEP = 3, LIFT = 3;
 const ARRIVAL = 900, DRAWING = 3600;
