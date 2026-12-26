@@ -1,5 +1,5 @@
 // Page of a piece: stones, live ring.
-import {start} from './fil.js?v=1798273197';
+import {start} from './fil.js?v=1798273697';
 start();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
