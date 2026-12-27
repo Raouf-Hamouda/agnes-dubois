@@ -9,7 +9,7 @@ export const HALF = .0083;
 // The points of the hand lie near the back of the fingers: the middle of a ring is that far below them, in half-widths of the finger (measured on the painted hands).
 const BELOW = .73;
 export const TUNE = {
-  late: 3, keep: 45,                    // pictures the show waits for; pictures remembered
+  late: 3, most: 6, spare: .8, keep: 45,                    // pictures the show waits for; pictures remembered
   start: .6, stay: .35, there: .4,      // how sure the first eye must be to begin on a hand, then to stay on it; the second must see a finger
 look: {place: 0.15, size: 0.0181, turn: 0.185},  // how wrong a look usually is: finger widths, share of the size, radians
   // how far the truth may slip from the motion of the skin in one picture: for a still hand, for one finger width of movement, for one radian of turn; the same three for how much that slip itself changes; and how much of it lasts
@@ -30,7 +30,9 @@ const turned = (p, q) => { const v = mul(add(add(cross(p.d, q.d), cross(p.lat, q
 const turn = (v, r) => { const w = Math.hypot(...r); if (w < 1e-9) return v; const x = mul(r, 1 / w), c = Math.cos(w), s = Math.sin(w); return add(add(mul(v, c), mul(cross(x, v), s)), mul(x, dot(x, v) * (1 - c))); };
 
 export class Suivi {
-  constructor(finger = 13, tune = {}) { this.P = {...TUNE, ...tune}; this.flow = new Flow(); this.finger = finger; this.clock = 0; this.n = 0; this.forget(); }
+  constructor(finger = 13, tune = {}) { this.P = {...TUNE, ...tune}; this.flow = new Flow(); this.finger = finger; this.clock = 0; this.n = this.last = 0; this.wait = this.slow = 0; this.forget(); }
+  // a slower phone answers later: the show waits as long as it needs, a picture more at a time, up to `most`
+  answered(since) { const w = this.n - since; this.wait = this.wait ? this.wait + .1 * (w - this.wait) : w; if (this.P.late < this.P.most && this.wait > this.P.late - this.P.spare && ++this.slow > 8) { this.P.late++; this.slow = 0; } else if (this.wait <= this.P.late - this.P.spare) this.slow = 0; }
   forget() { this.past = []; this.now = this.y = this.share = null; this.fade = this.seen = this.odd = 0; this.side = 'Right'; this.sided = 0; this.lean = null; }
   wear(f) { if (f !== this.finger) { this.finger = f; this.forget(); } }
   // the number of the picture that has just been given to the eyes
@@ -114,7 +116,7 @@ export class Suivi {
   }
   // The ring on show, on the picture that has waited. It appears once a few looks agree, leaves softly when nobody sees the hand any more, and never slides from one finger to another: it leaves, then comes back there.
   show(dt, k, K, T) {
-    const P = this.P, n = this.n - P.late, e = this.past.find(e => e.n === n), s = this.now && e ? this.place(n, k, K) : null; let y = this.y; if (y && e) y = this.y = this.carry(y, e.T, k, K);
+    const P = this.P, n = this.n - P.late, e = this.past.find(e => e.n === n), s = this.now && e ? this.place(n, k, K) : null; let y = this.y; if (y && e && n > this.last) y = this.y = this.carry(y, e.T, k, K); this.last = n;  // when the wait grows, the same picture is shown twice
     let away = !s; if (!y) { const whole = this.past.filter(e => e.M && !e.M.quick).length; if (!s || whole < P.born || this.sided < P.sided && whole < 8) return null; this.fade = 0; } else if (s) { const f = Suivi.from(y, project(s.C, K), K), calm = this.past.every(q => Math.abs(q.n - n) > 2 || q.pace < .25); away = calm && (Math.abs(f.across) > .7 || Math.abs(f.along) > 1.5) || dot(y.dor, s.dor) < -.2; } if (!away) y = this.y = s;
     this.fade = Math.max(0, Math.min(1, this.fade + (away ? -dt / P.fade[1] : dt / P.fade[0]))); if (away && !this.fade) { this.y = null; return null; }
     return {...y, K, A: HALF, side: this.side, flow: T?.n ?? 0, fade: this.fade, late: P.late};

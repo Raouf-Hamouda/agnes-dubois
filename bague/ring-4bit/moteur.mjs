@@ -4,8 +4,8 @@ const F = new Float32Array(1), U = new Uint32Array(F.buffer);
 function half(v) { F[0] = v; const u = U[0], s = u >>> 16 & 0x8000, e = (u >>> 23 & 255) - 112, m = u & 0x7fffff; if (e >= 31) return s | 0x7bff; if (e > 0) { const r = e << 10 | m >>> 13, d = m & 0x1fff; return s | r + (d > 0x1000 || d === 0x1000 && r & 1); } if (e < -10) return s; const w = m | 0x800000, k = 14 - e, r = w >>> k, d = w & (1 << k) - 1, h = 1 << k - 1; return s | r + (d > h || d === h && r & 1); }
 let whole = null; const full = () => { if (!whole) { whole = new Float32Array(65536); for (let i = 0; i < 65536; i++) { const s = i >> 15 ? -1 : 1, e = i >> 10 & 31, m = i & 1023; whole[i] = s * (e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * m / 1024); } } return whole; };
 const up = c => c + 3 >> 2, many = o => o % 4 ? o % 2 ? 1 : 2 : 4;   // many: how many slices one worker makes at a time
-export async function chip() {
-  const a = await navigator.gpu?.requestAdapter({powerPreference: 'high-performance'}); if (!a) throw Error('no graphics chip'); const small = a.features.has('shader-f16'); return {gpu: await a.requestDevice({requiredFeatures: small ? ['shader-f16'] : []}), small};
+export async function chip(short = true) {   // short: numbers on 16 bits, where the chip has them
+  const a = await navigator.gpu?.requestAdapter({powerPreference: 'high-performance'}); if (!a) throw Error('no graphics chip'); const small = short && a.features.has('shader-f16'); return {gpu: await a.requestDevice({requiredFeatures: small ? ['shader-f16'] : []}), small};
 }
 export async function openNet(c, url, turned = false) {   // turned: blue before red
   const {gpu, small} = c, r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); const z = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), dv = new DataView(z), n = dv.getUint32(0, true), nf = dv.getUint32(4, true), {side, steps, sizes, ends, tables} = JSON.parse(new TextDecoder().decode(new Uint8Array(z, 8, n))), D = new Float32Array(z.slice(8 + n, 8 + n + nf)), Q = new Int8Array(z, 8 + n + nf);
