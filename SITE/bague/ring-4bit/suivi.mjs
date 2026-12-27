@@ -9,7 +9,7 @@ export const HALF = .0083;
 // The points of the hand lie near the back of the fingers: the middle of a ring is that far below them, in half-widths of the finger (measured on the painted hands).
 const BELOW = .73;
 export const TUNE = {
-  late: 3, most: 6, spare: .8, keep: 45,                    // pictures the show waits for; pictures remembered
+  late: 3, most: 6, spare: .8, keep: 45, same: .3,          // pictures the show waits for, at most, and how much sooner the answers must be there; pictures remembered; how far (radians) a hand may have turned and still show the same outline
   start: .6, stay: .35, there: .4,      // how sure the first eye must be to begin on a hand, then to stay on it; the second must see a finger
 look: {place: 0.15, size: 0.0181, turn: 0.185},  // how wrong a look usually is: finger widths, share of the size, radians
   // how far the truth may slip from the motion of the skin in one picture: for a still hand, for one finger width of movement, for one radian of turn; the same three for how much that slip itself changes; and how much of it lasts
@@ -92,8 +92,9 @@ export class Suivi {
       const A = way(0, at, 1), B = at + 1 < Q.length ? way(Q.length - 1, at, -1) : null;
       out.push(...c.map((_, j) => !B ? A.x[j] : !A ? B.x[j] : (A.x[j] * B.a + B.x[j] * A.a) / (A.a + B.a)));
     }
-    const f = Suivi.from(base, project(base.C, K), K), [x, y] = f.to(out[0], out[1]), C = backProject(x, y, base.C[2] * Math.exp(out[2]), K), r = out.slice(3), d = norm(turn(base.d, r)), lat0 = turn(base.lat, r), lat = norm(sub(lat0, mul(d, dot(lat0, d)))); let all = 0, len = 0; const P = Array.from({length: 21}, () => [0, 0, 0]);
-    L.forEach((s, i) => { if (!s?.P) return; const g = Math.exp(-(((i - at) / 6) ** 2)) * s.sure[0], z = C[2] / s.C[2]; all += g; len += g * s.len; s.P.forEach((p, m) => { for (let q = 0; q < 3; q++) P[m][q] += g * (p[q] - s.C[q]) * z; }); });
+    const f = Suivi.from(base, project(base.C, K), K), [x, y] = f.to(out[0], out[1]), C = backProject(x, y, base.C[2] * Math.exp(out[2]), K), r = out.slice(3), d = norm(turn(base.d, r)), lat0 = turn(base.lat, r), lat = norm(sub(lat0, mul(d, dot(lat0, d)))), now = {lat, d, dor: cross(lat, d)}; let all = 0, len = 0; const P = Array.from({length: 21}, () => [0, 0, 0]);
+    // a hand that turns has another outline a moment later: only the looks that saw it turned as it is now give its shape
+    L.forEach((s, i) => { if (!s?.P) return; const w = Math.hypot(...turned(now, s)) / this.P.same, g = Math.exp(-(((i - at) / 6) ** 2) - w * w) * s.sure[0] + 1e-9, z = C[2] / s.C[2]; all += g; len += g * s.len; s.P.forEach((p, m) => { for (let q = 0; q < 3; q++) P[m][q] += g * (p[q] - s.C[q]) * z; }); });
     return {C, d, lat, dor: cross(lat, d), P: P.map(p => add(C, mul(p, 1 / all))), len: len / all, doubt: base.doubt, seen: base.seen};
   }
 

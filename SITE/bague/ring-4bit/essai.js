@@ -105,7 +105,7 @@ function openEyes() {
   const w = new Worker(here('./vision.js' + (q.get('voie') ? '?voie=' + encodeURIComponent(q.get('voie')) : '')), {type: 'module'}), wait = new Map(); let n = 0;
   return new Promise((ok, no) => {
     w.onerror = e => no(new Error(e.message || 'vision'));
-    w.onmessage = ({data}) => { if (data.ready) ok({road: data.road, ask(image, q, soon) { const id = n++; w.postMessage({id, image, q}, [image]); return new Promise(done => wait.set(id, {done, soon, whole: q.whole})); }}); else if (data.failed) no(new Error(data.failed)); else { const a = wait.get(data.id); if (data.quick) a.soon(data); if (!data.quick || !a.whole) { a.done(data); wait.delete(data.id); } } };  // the quick look is told as soon as it is there
+    w.onmessage = ({data}) => { if (data.ready) ok({road: data.road, ask(image, q, soon, free) { const id = n++; w.postMessage({id, image, q}, [image]); return new Promise(done => wait.set(id, {done, soon, free, whole: q.whole})); }}); else if (data.failed) no(new Error(data.failed)); else { const a = wait.get(data.id); if (data.free) return a.free?.(data.chip); if (data.quick) a.soon(data); if (!data.quick || !a.whole) { a.done(data); wait.delete(data.id); } } };  // the quick look is told as soon as it is there
   });
 }
 const once = f => { let p = null; return () => p ??= f().catch(e => { p = null; throw e; }); };  // a failed loading can be asked again
@@ -115,10 +115,10 @@ const prepare = once(async () => {
   await Promise.all([seen(), loadPiece(), loadLight(here('./lumiere.json')).then(r => { relief.image.data.set(r); relief.needsUpdate = true; })]);
 });
 // what the eyes say of the newest picture: `tell` is given the quick look at the finger, then, if `whole`, the look at the whole hand
-async function analyse(W, H, whole, tell) {
+async function analyse(W, H, whole, tell, free) {
   const since = tracker.mark(), known = gauge ? null : tracker.guess(W, H); if (!known && !whole) return;
   const k = gauge ? 1 : Math.min(1, DET / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k); if (wide.width !== w || wide.height !== h) { wide.width = w; wide.height = h; } wctx.drawImage(fresh.c, 0, 0, w, h);
-  const r = await eyes.ask(await createImageBitmap(wide), {finger: tracker.finger, W, H, K: lensOf(W, H), s: w / W, known, whole, size: gauge?.ask(W, H)}, a => tell({since, quick: a.quick, ms: {quick: a.ms}})); if (whole) tell({since, hands: r.out, ms: {hand: r.ms, eye: r.eye}, size: r.size});
+  const r = await eyes.ask(await createImageBitmap(wide), {finger: tracker.finger, W, H, K: lensOf(W, H), s: w / W, known, whole, size: gauge?.ask(W, H)}, a => tell({since, quick: a.quick, ms: {quick: a.ms}}), free); if (whole) tell({since, hands: r.out, ms: {hand: r.ms, eye: r.eye}, size: r.size});
 }
 // ---------- one frame ----------
 let lastL = null, F = null, ignore = null, ms = {}, sharp = 0, noise = .004, was = null;
@@ -156,14 +156,15 @@ function place(F) {
 }
 function fitCanvas() { const W = frame.width, H = frame.height; if (W < 3) return; const k = Math.min(1.5, Math.max(innerWidth / W, innerHeight / H) * Math.min(devicePixelRatio, 2)); renderer.setSize(Math.round(W * k), Math.round(H * k), false); }
 addEventListener('resize', fitCanvas);
-let fps = 0, lastShown = 0, answers = [], asking = 0;
+let fps = 0, lastShown = 0, answers = [], asking = 0, chip = 30;
 const size = () => [source.videoWidth || source.naturalWidth, source.videoHeight || source.naturalHeight];
 function take(W, H) { fresh = roll.pop(); roll.unshift(fresh); const first = fresh.c.width !== W || fresh.c.height !== H; for (const r of first ? roll : [fresh]) { if (first) Object.assign(r.c, {width: W, height: H}); r.x.drawImage(source, 0, 0, W, H); r.small = r.g = null; } old = roll[tracker.P.late]; frame = old.c; }
 function onFrame() {
   if (still) return;  // a photo is on show
   const [W, H] = size(); if (!W) return; const t = performance.now(); clock = t / 1000; take(W, H); const got = answers; answers = []; show(got, W, H); ms.all = performance.now() - t;
-  const whole = asking < 2; if (whole) asking++;  // this picture goes to the eyes, the next ones do not wait for the answer. Two whole looks at a time: while the graphics chip reads one, the processor finishes the other, and every picture of the camera is looked at
-  analyse(W, H, whole, a => { if (a.hands) { a.ms.wait = performance.now() - t; if (!testing) tracker.answered(a.since); } answers.push(a); }).catch(e => console.error(e)).finally(() => { if (whole) asking--; });
+  // Two whole looks at a time: while the graphics chip reads one, the processor finishes the other, and as many pictures as possible are looked at: that is what keeps the ring in place. For a very slow chip none waits in line, or its answers would come too late to serve. Between two of them the finger alone is looked at
+  const whole = asking < (chip < 80 ? 2 : 1); let mine = whole; if (whole) asking++; const free = took => { if (took) chip += .15 * (Math.min(200, took) - chip); if (mine) { mine = false; asking--; } };
+  analyse(W, H, whole, a => { if (a.hands) { a.ms.wait = performance.now() - t; if (!testing) tracker.answered(a.since); } answers.push(a); }, free).catch(e => console.error(e)).finally(() => free());
 }
 let shownW = 0, shownH = 0, slotScore = 0;
 function show(got, W, H) {
@@ -259,19 +260,19 @@ view.addEventListener('pointermove', e => { const p = spot(e); if (!drag) { view
 for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; view.style.cursor = ''; });
 
 // ---------- measured replay of numbered stills: ?frames=folder&n=count ----------
-const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger, road: eyes?.road, late: tracker.P.late})};
+const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger, road: eyes?.road, late: tracker.P.late, chip})};
 function record(i) {
   if (!F) return {t: i, ok: false}; const K = F.K, pr = p => [K.f * p[0] / p[2] + K.cx, K.f * p[1] / p[2] + K.cy].map(v => +v.toFixed(2)), O = add(F.C, mul(F.dor, F.lift)), r = .00999 * F.scale;
   const up = norm(sub(mul(O, -1), mul(F.d, dot(mul(O, -1), F.d))));  // side of the band that faces the camera
   return {t: i, ok: true, c: pr(O), v: pr(add(O, mul(up, r))), l0: pr(add(O, mul(F.lat, r))), l1: pr(sub(O, mul(F.lat, r))), mcp: pr(F.P[tracker.finger]), pip: pr(F.P[tracker.finger + 1]), C: (F.bare ?? F).C, d: F.d, dor: (F.bare ?? F).dor, w: 2 * F.A * F.K.f / F.C[2], doubt: +(F.doubt ?? 0).toFixed(3), side: F.side, px: +(2 * F.A * F.K.f / F.C[2]).toFixed(1), flow: F.flow, up: +dot(F.dor, norm(mul(F.C, -1))).toFixed(2), score: F.bridged ? 0 : 1};
 }
 async function replay() {
-  const dir = q.get('frames'), n = +q.get('n'), i0 = +q.get('from') || 0, shots = new Set((q.get('shots') || '').split(',').map(Number)); window.essai.shots = {}; const late = +q.get('late') || 2; let queue = [], free = i0;  // late: the reader answers that many pictures after, like in real life; the quick look is there for the next one
+  const dir = q.get('frames'), n = +q.get('n'), i0 = +q.get('from') || 0, shots = new Set((q.get('shots') || '').split(',').map(Number)); window.essai.shots = {}; const late = +q.get('late') || 2, every = +q.get('every') || late; let queue = [], free = i0;  // late: the reader answers that many pictures after, like in real life; the quick look is there for the next one
   if (q.has('masque')) { const G = await (await fetch(q.get('masque'))).json(); replay.g = G; }
   for (let i = i0; i < n; i++) {
     const im = new Image(); im.src = `${dir}/${i}.jpg`; await im.decode(); source = im; clock = i / 30;
     const b = replay.g?.[i - 1]?.box; ignore = b ? (x, y) => { const a = b[4] * Math.PI / 180, dx = x - b[0], dy = y - b[1]; return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < b[2] / 2 + 22 && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < b[3] / 2 + 16; } : null;
-    try { const [W, H] = size(); take(W, H); const t = performance.now(); const got = queue.filter(a => a.due <= i); queue = queue.filter(a => a.due > i); show(got, W, H); const at = i - tracker.P.late, shot = shots.has(at) && view.toDataURL('image/jpeg', .9); const whole = i >= free; if (whole) free = i + late; await analyse(W, H, whole, a => queue.push({...a, due: i + (a.hands ? late : 1)})); window.ondetect?.(i, queue.at(-1)); ms.all = performance.now() - t; log.push({...record(at), ms: +ms.all.toFixed(1), parts: [ms.hand, ms.eye, ms.rest].map(v => +(v ?? 0).toFixed(1))}); if (shot) { window.essai.shots[at] = shot; if (q.has('photo')) { await shoot(+q.get('photo') || PASSES); window.essai.shots[at + 'p'] = view.toDataURL('image/jpeg', .92); } window.onshot?.(at, F, hand, frame); if (q.has('photo')) resume(); } } catch (e) { console.error(e); log.push({t: i, ok: false, err: String(e)}); }
+    try { const [W, H] = size(); take(W, H); const t = performance.now(); const got = queue.filter(a => a.due <= i); queue = queue.filter(a => a.due > i); show(got, W, H); const at = i - tracker.P.late, shot = shots.has(at) && view.toDataURL('image/jpeg', .9); const whole = i >= free; if (whole) free = i + every; await analyse(W, H, whole, a => queue.push({...a, due: i + (a.hands ? late : 1)})); window.ondetect?.(i, queue.at(-1)); ms.all = performance.now() - t; log.push({...record(at), ms: +ms.all.toFixed(1), parts: [ms.hand, ms.eye, ms.rest].map(v => +(v ?? 0).toFixed(1))}); if (shot) { window.essai.shots[at] = shot; if (q.has('photo')) { await shoot(+q.get('photo') || PASSES); window.essai.shots[at + 'p'] = view.toDataURL('image/jpeg', .92); } window.onshot?.(at, F, hand, frame); if (q.has('photo')) resume(); } } catch (e) { console.error(e); log.push({t: i, ok: false, err: String(e)}); }
   }
   window.essai.done = true;
 }
