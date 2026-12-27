@@ -22,9 +22,9 @@ const [wide, wctx] = canvasOf(2, 2), [small, sctx] = canvasOf(2, 2, {willReadFre
 const video = Object.assign(document.createElement('video'), {playsInline: true, muted: true});
 let source = video, stream = null, facing = matchMedia('(pointer: coarse)').matches ? 'environment' : 'user', mirror = false;
 let clock = 0;
-const tracker = new Suivi(+q.get('finger') || 13, testing && q.get('tune') ? JSON.parse(q.get('tune')) : {});
+const tracker = new Suivi(+q.get('finger') || 13, q.get('tune') ? JSON.parse(q.get('tune')) : {});
 // the last pictures of the camera: the motion and the eyes take the newest, the oldest is on show
-const roll = Array.from({length: tracker.P.late + 1}, () => { const [c, x] = canvasOf(2, 2); return {c, x, small: null, g: null}; }); let fresh = roll[0], old = roll.at(-1), frame = old.c;
+const roll = Array.from({length: tracker.P.most + 1}, () => { const [c, x] = canvasOf(2, 2); return {c, x, small: null, g: null}; }); let fresh = roll[0], old = roll[tracker.P.late], frame = old.c;
 
 const SAY = {load: 'Un instant, la bague se prépare.', none: 'Montrez le dos de votre main à la caméra.', ok: '', refused: "La caméra n'est pas autorisée dans votre navigateur.", absent: "Aucune caméra n'a été trouvée.", failed: "L'essayage ne peut pas démarrer sur cet appareil.",
   slide: 'Faites glisser la bague pour la placer.', hand: 'Posez une carte bancaire dans le cadre et votre main à plat à côté, doigts écartés.', ring: 'Posez une carte bancaire dans le cadre et une bague qui vous va dans le cercle.', still: 'Ne bougez plus.'};
@@ -102,10 +102,10 @@ async function loadPiece() {
 // ---------- vision ----------
 let eyes = null;  // our two eyes, in their own thread
 function openEyes() {
-  const w = new Worker(here('./vision.js'), {type: 'module'}), wait = new Map(); let n = 0;
+  const w = new Worker(here('./vision.js' + (q.get('voie') ? '?voie=' + encodeURIComponent(q.get('voie')) : '')), {type: 'module'}), wait = new Map(); let n = 0;
   return new Promise((ok, no) => {
     w.onerror = e => no(new Error(e.message || 'vision'));
-    w.onmessage = ({data}) => { if (data.ready) ok({ask(image, q, soon) { const id = n++; w.postMessage({id, image, q}, [image]); return new Promise(done => wait.set(id, {done, soon, whole: q.whole})); }}); else if (data.failed) no(new Error(data.failed)); else { const a = wait.get(data.id); if (data.quick) a.soon(data); if (!data.quick || !a.whole) { a.done(data); wait.delete(data.id); } } };  // the quick look is told as soon as it is there
+    w.onmessage = ({data}) => { if (data.ready) ok({road: data.road, ask(image, q, soon) { const id = n++; w.postMessage({id, image, q}, [image]); return new Promise(done => wait.set(id, {done, soon, whole: q.whole})); }}); else if (data.failed) no(new Error(data.failed)); else { const a = wait.get(data.id); if (data.quick) a.soon(data); if (!data.quick || !a.whole) { a.done(data); wait.delete(data.id); } } };  // the quick look is told as soon as it is there
   });
 }
 const once = f => { let p = null; return () => p ??= f().catch(e => { p = null; throw e; }); };  // a failed loading can be asked again
@@ -158,12 +158,12 @@ function fitCanvas() { const W = frame.width, H = frame.height; if (W < 3) retur
 addEventListener('resize', fitCanvas);
 let fps = 0, lastShown = 0, answers = [], asking = 0;
 const size = () => [source.videoWidth || source.naturalWidth, source.videoHeight || source.naturalHeight];
-function take(W, H) { fresh = roll.pop(); roll.unshift(fresh); const first = fresh.c.width !== W || fresh.c.height !== H; for (const r of first ? roll : [fresh]) { if (first) Object.assign(r.c, {width: W, height: H}); r.x.drawImage(source, 0, 0, W, H); r.small = r.g = null; } old = roll.at(-1); frame = old.c; }
+function take(W, H) { fresh = roll.pop(); roll.unshift(fresh); const first = fresh.c.width !== W || fresh.c.height !== H; for (const r of first ? roll : [fresh]) { if (first) Object.assign(r.c, {width: W, height: H}); r.x.drawImage(source, 0, 0, W, H); r.small = r.g = null; } old = roll[tracker.P.late]; frame = old.c; }
 function onFrame() {
   if (still) return;  // a photo is on show
   const [W, H] = size(); if (!W) return; const t = performance.now(); clock = t / 1000; take(W, H); const got = answers; answers = []; show(got, W, H); ms.all = performance.now() - t;
   const whole = asking < 2; if (whole) asking++;  // this picture goes to the eyes, the next ones do not wait for the answer. Two whole looks at a time: while the graphics chip reads one, the processor finishes the other, and every picture of the camera is looked at
-  analyse(W, H, whole, a => { if (a.hands) a.ms.wait = performance.now() - t; answers.push(a); }).catch(e => console.error(e)).finally(() => { if (whole) asking--; });
+  analyse(W, H, whole, a => { if (a.hands) { a.ms.wait = performance.now() - t; if (!testing) tracker.answered(a.since); } answers.push(a); }).catch(e => console.error(e)).finally(() => { if (whole) asking--; });
 }
 let shownW = 0, shownH = 0, slotScore = 0;
 function show(got, W, H) {
@@ -171,7 +171,7 @@ function show(got, W, H) {
   const all = got.find(a => a.hands); if (all) slotScore = all.hands[0]?.score ?? 0; F = step(got, W, H); if (gauge) { if (all) gauge.read(all, W, H); F = null; } if (window.forced) F = window.forced(F, W, H); place(F); light(F); picture.image = frame; picture.needsUpdate = true;
   const u = lens.uniforms; u.on.value = F ? 1 : 0; u.fade.value = F?.fade ?? 1; u.dim.value.set(W, H); u.move.value.set(...move); u.grain.value = noise; u.time.value = (u.time.value + 1) % 64;
   if (F) { const c = project(F.C, F.K), px = F.K.f / F.C[2], z = Math.min(2 * H, 2 * (jewel.reach + .006) * F.scale * px + 2 * Math.hypot(...move) + 8); u.box.value.set(c[0] - z / 2, c[1] - z / 2, z); cam.setViewOffset(W, H, c[0] - z / 2, c[1] - z / 2, z, z); shadow.draw(renderer, cam, toRing, .00055 * px / z); renderer.setRenderTarget(sheet); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); } renderer.clear(); renderer.render(back, flat);
-  const n = performance.now(); fps = fps * .9 + 100 / Math.max(1, n - lastShown); lastShown = n; window.essai.count = (window.essai.count ?? 0) + 1; if (F && !hinted) hinted = n; if (!gauge) say(!F ? 'none' : n - hinted < 5000 ? 'slide' : 'ok');
+  const n = performance.now(); fps = fps * .9 + 100 / Math.max(1, n - lastShown); lastShown = n; window.essai.count = (window.essai.count ?? 0) + 1; if (F && !hinted) hinted = n; if (q.has('info')) say('', `${eyes.road} · ${Math.round(fps)} images/s · regard ${Math.round(ms.hand ?? 0)} ms, réponse ${Math.round(ms.wait ?? 0)} ms, attente ${tracker.P.late} · ${W} × ${H}`); else if (!gauge) say(!F ? 'none' : n - hinted < 5000 ? 'slide' : 'ok');
 }
 let hinted = 0;
 
@@ -259,7 +259,7 @@ view.addEventListener('pointermove', e => { const p = spot(e); if (!drag) { view
 for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; view.style.cursor = ''; });
 
 // ---------- measured replay of numbered stills: ?frames=folder&n=count ----------
-const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger})};
+const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger, road: eyes?.road, late: tracker.P.late})};
 function record(i) {
   if (!F) return {t: i, ok: false}; const K = F.K, pr = p => [K.f * p[0] / p[2] + K.cx, K.f * p[1] / p[2] + K.cy].map(v => +v.toFixed(2)), O = add(F.C, mul(F.dor, F.lift)), r = .00999 * F.scale;
   const up = norm(sub(mul(O, -1), mul(F.d, dot(mul(O, -1), F.d))));  // side of the band that faces the camera
