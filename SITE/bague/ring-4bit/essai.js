@@ -15,7 +15,7 @@ const q = new URLSearchParams(location.search), $ = id => document.getElementByI
 const HFOV = +q.get('fov') || 60;         // assumed field of view along the long side of the picture: finger and ring share it, so it mostly cancels
 const DET = 960, SMALL = 480;  // long side of what the eyes look at, and of what the motion is read on
 const testing = q.has('frames');
-const view = $('vue'), note = $('etat'), go = $('commencer'), flip = $('camera'), bars = ['barre', 'cliche', 'mesure'].map($), bar = id => { bars.forEach(b => { b.hidden = b.id !== id; }); $('reglages').hidden = id !== 'barre'; };
+const view = $('vue'), note = $('etat'), go = $('commencer'), flip = $('camera'), bars = ['barre', 'cliche', 'mesure'].map($), bar = id => { bars.forEach(b => { b.hidden = b.id !== id; }); $('doigts').hidden = id !== 'barre'; fold(true); }, fold = shut => { $('reglages').hidden = shut; $('regler').setAttribute('aria-expanded', !shut); };
 const canvasOf = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; };
 const PHONE = matchMedia('(pointer: coarse)').matches || q.has('leger');  // lighter reflections
 const [wide, wctx] = canvasOf(2, 2), [small, sctx] = canvasOf(2, 2, {willReadFrequently: true});
@@ -27,7 +27,7 @@ const tracker = new Suivi(+q.get('finger') || 13, q.get('tune') ? JSON.parse(q.g
 const roll = Array.from({length: tracker.P.most + 1}, () => { const [c, x] = canvasOf(2, 2); return {c, x, small: null, g: null}; }); let fresh = roll[0], old = roll[tracker.P.late], frame = old.c;
 
 const SAY = {load: 'Un instant, la bague se prépare.', none: 'Montrez le dos de votre main à la caméra.', ok: '', refused: "La caméra n'est pas autorisée dans votre navigateur.", absent: "Aucune caméra n'a été trouvée.", failed: "L'essayage ne peut pas démarrer sur cet appareil.",
-  slide: 'Faites glisser la bague pour la placer.', hand: 'Posez une carte bancaire dans le cadre et votre main à plat à côté, doigts écartés.', ring: 'Posez une carte bancaire dans le cadre et une bague qui vous va dans le cercle.', still: 'Ne bougez plus.'};
+  slide: 'Touchez un doigt pour y passer la bague. Glissez-la pour l’ajuster.', hand: 'Posez une carte bancaire dans le cadre et votre main à plat à côté, doigts écartés.', ring: 'Posez une carte bancaire dans le cadre et une bague qui vous va dans le cercle.', still: 'Ne bougez plus.'};
 const say = (k, text = SAY[k]) => { if (note.textContent !== text) note.textContent = text; };
 
 // ---------- image ----------
@@ -74,7 +74,7 @@ const space = new THREE.Scene(); space.add(new THREE.Mesh(new THREE.SphereGeomet
 let envRT = null, envAge = 99, room = null; const tone = [.4, .2, .14];
 const lin = v => (v / 255) ** 2.2;
 function light(F) {  // read on this very frame, believed slowly: a lamp does not move
-  if (++envAge < (PHONE ? 30 : 12) && envRT || !F && envRT) return; envAge = 0;
+  if (++envAge < (F && !room ? 3 : PHONE ? 30 : 12) && envRT || !F && envRT) return; envAge = 0;
   if (F && old.small) { const {d, w, k} = old.small, r = readRoom(hand, F.P, F.A * F.K.f / F.C[2] * k, d, w, d.length / 4 / w, F.K.f * k, F.K.cx * k, F.K.cy * k); if (r) { const g = room ? .25 : 1; room = room ? room.map((v, i) => v + (r.room[i] - v) * g) : r.room; r.tone.forEach((v, q) => { tone[q] += (v - tone[q]) * g; }); } }
   ectx.filter = 'blur(1.5px)'; ectx.drawImage(frame, 0, 0, 128, 128); envTex.needsUpdate = true;
   const u = sky.uniforms, t = 2 * Math.tan(HFOV * Math.PI / 360), m = Math.max(frame.width, frame.height); u.span.value.set(m / frame.width / t, m / frame.height / t); if (room) { const L = findLamp(room); u.lamp.value.copy(V(L.dir)); u.over.value.set(...L.over); u.room.value.forEach((v, i) => v.set(L.E[3 * i], L.E[3 * i + 1], L.E[3 * i + 2])); }
@@ -172,9 +172,9 @@ function show(got, W, H) {
   const all = got.find(a => a.hands); if (all) slotScore = all.hands[0]?.score ?? 0; F = step(got, W, H); if (gauge) { if (all) gauge.read(all, W, H); F = null; } if (window.forced) F = window.forced(F, W, H); place(F); light(F); picture.image = frame; picture.needsUpdate = true;
   const u = lens.uniforms; u.on.value = F ? 1 : 0; u.fade.value = F?.fade ?? 1; u.dim.value.set(W, H); u.move.value.set(...move); u.grain.value = noise; u.time.value = (u.time.value + 1) % 64;
   if (F) { const c = project(F.C, F.K), px = F.K.f / F.C[2], z = Math.min(2 * H, 2 * (jewel.reach + .006) * F.scale * px + 2 * Math.hypot(...move) + 8); u.box.value.set(c[0] - z / 2, c[1] - z / 2, z); cam.setViewOffset(W, H, c[0] - z / 2, c[1] - z / 2, z, z); shadow.draw(renderer, cam, toRing, .00055 * px / z); renderer.setRenderTarget(sheet); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); } renderer.clear(); renderer.render(back, flat);
-  const n = performance.now(); fps = fps * .9 + 100 / Math.max(1, n - lastShown); lastShown = n; window.essai.count = (window.essai.count ?? 0) + 1; if (F && !hinted) hinted = n; if (q.has('info')) say('', `${eyes.road} · ${Math.round(fps)} images/s · regard ${Math.round(ms.hand ?? 0)} ms, réponse ${Math.round(ms.wait ?? 0)} ms, attente ${tracker.P.late} · ${W} × ${H}`); else if (!gauge) say(!F ? 'none' : n - hinted < 5000 ? 'slide' : 'ok');
+  const n = performance.now(); fps = fps * .9 + 100 / Math.max(1, n - lastShown); lastShown = n; window.essai.count = (window.essai.count ?? 0) + 1; if (F) { hinted ||= n; there = n; } if (q.has('info')) say('', `${eyes.road} · ${Math.round(fps)} images/s · regard ${Math.round(ms.hand ?? 0)} ms, réponse ${Math.round(ms.wait ?? 0)} ms, attente ${tracker.P.late} · ${W} × ${H}`); else if (!gauge) say(F ? n - hinted < 5000 ? 'slide' : 'ok' : n - there < 900 ? 'ok' : 'none');  // while the ring goes from one finger to another, nothing is said
 }
-let hinted = 0;
+let hinted = 0, there = 0;
 
 // ---------- the photo ----------
 // The picture on show stops; the ring in it is drawn again ray by ray and gets finer at every pass.
@@ -250,14 +250,20 @@ let drag = null;
 // the finger that wears the ring, and how wide the ring is
 const FINGERS = [5, 9, 13], picks = [...document.querySelectorAll('[data-doigt]')];
 function wear(f) { tracker.wear(f); picks.forEach(b => b.setAttribute('aria-pressed', +b.dataset.doigt === f)); }
-function widen(n) { wider = Math.max(-4, Math.min(8, n)); $('tour').value = wider ? `Taille ${wider > 0 ? '+' : '−'}${Math.abs(wider)}` : 'Ajustée'; $('moins').disabled = wider === -4; $('plus').disabled = wider === 8; }
+function widen(n) { wider = Math.max(-4, Math.min(8, n)); const by = `${wider > 0 ? '+' : '−'}${Math.abs(wider)}`; $('tour').value = wider ? by : 'Ajustée'; $('moins').disabled = wider === -4; $('plus').disabled = wider === 8; $('regler').textContent = wider ? `Taille ${by}` : 'Taille'; }
 picks.forEach(b => b.addEventListener('click', () => wear(+b.dataset.doigt))); $('moins').addEventListener('click', () => widen(wider - 1)); $('plus').addEventListener('click', () => widen(wider + 1)); wear(tracker.finger); widen(0);
-view.addEventListener('pointerdown', e => {
-  const p = spot(e); if (onRing(p)) { drag = p; view.setPointerCapture(e.pointerId); view.style.cursor = 'grabbing'; return; } if (!lastL) return;
-  const {L, W, H} = lastL, D = f => Math.hypot((L[f].x + L[f + 1].x) / 2 * W - p.x, (L[f].y + L[f + 1].y) / 2 * H - p.y); wear(FINGERS.reduce((a, c) => D(c) < D(a) ? c : a));
-});
-view.addEventListener('pointermove', e => { const p = spot(e); if (!drag) { view.style.cursor = onRing(p) ? 'grab' : ''; return; } if (F) slide(p.x - drag.x, p.y - drag.y); drag = p; });
-for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; view.style.cursor = ''; });
+$('regler').addEventListener('click', () => fold(!$('reglages').hidden));
+// The finger under a touch: the nearest of the five, from its root to its tip; nothing when the touch is beside the hand
+function fingerAt(p) {
+  if (!lastL) return null; const {L, W, H} = lastL, P = L.map(q => [q.x * W, q.y * H]), far = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p.x - a[0]) * x + (p.y - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(a[0] + t * x - p.x, a[1] + t * y - p.y); }, D = f => Math.min(...(f === 1 ? [1, 2] : [0, 1, 2]).map(k => far(P[f + k], P[f + k + 1])));
+  const f = [1, 5, 9, 13, 17].reduce((a, c) => D(c) < D(a) ? c : a), hand = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]); return D(f) < Math.max(24 / p.s, .22 * hand) && FINGERS.includes(f) ? f : null;
+}
+// A touch puts the ring on that finger; a slide that begins on the ring moves the ring
+let touch = null;
+view.addEventListener('pointerdown', e => { if (still || !e.isPrimary) return; const p = spot(e); touch = {x: e.clientX, y: e.clientY, p, ring: onRing(p)}; view.setPointerCapture(e.pointerId); if (touch.ring) view.style.cursor = 'grabbing'; });
+view.addEventListener('pointermove', e => { const p = spot(e); if (!touch) { view.style.cursor = onRing(p) ? 'grab' : fingerAt(p) ? 'pointer' : ''; return; } if (!drag && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 9) { touch.moved = true; if (touch.ring) drag = touch.p; } if (drag) { if (F) slide(p.x - drag.x, p.y - drag.y); drag = p; } });
+view.addEventListener('pointerup', () => { if (touch && !touch.moved) { const f = fingerAt(touch.p); if (f) wear(f); fold(true); } });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = touch = null; view.style.cursor = ''; });
 
 // ---------- measured replay of numbered stills: ?frames=folder&n=count ----------
 const log = []; window.essai = {log, video, shoot, resume, state: () => ({ok: !!F, fps, ms, at: F && project(F.C, F.K), size: F ? 2 * F.A * F.K.f / F.C[2] : 0, score: slotScore, noise, room: room && Array.from(room), looks: tracker.past.filter(e => e.M).length, doubt: F?.doubt ?? null, scale: F ? F.scale / (F.bare ?? F).A : 0, held: {...held[tracker.finger]}, finger: tracker.finger, road: eyes?.road, late: tracker.P.late, chip})};
