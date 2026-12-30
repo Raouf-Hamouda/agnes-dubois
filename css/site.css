@@ -138,7 +138,7 @@ canvas.fil { position: absolute; left: 0; top: 0; width: 100%; pointer-events: n
 
 .ouverture { height: 100vh; height: calc(100 * var(--1svh)); min-height: 480px; }
 .ouverture .eloge { position: absolute; width: min(calc(43 * var(--1cqw)), calc(72 * var(--1svh))); aspect-ratio: 1000 / 1500; left: 73%; top: 43.5%; transform: translate(-49.6%, -43.7%); }
-.ouverture figure, .s-cleo figure { mix-blend-mode: multiply; }
+/* never a mix-blend-mode here: the photographs are on white already, and it makes the browser recompose the whole page at every frame (9 images a second instead of 55 on a small graphics chip) */
 .ouverture .titre { position: absolute; left: var(--m); bottom: calc(var(--m) * .75); white-space: nowrap; }
 .ouverture .legende { position: absolute; left: calc(var(--m) + 8 * (var(--c) + var(--g))); bottom: calc(var(--m) * .75 + var(--titre) * .165); }
 
@@ -174,7 +174,7 @@ canvas.fil { position: absolute; left: 0; top: 0; width: 100%; pointer-events: n
 .balance .opale-photo { position: absolute; }
 .balance .opale { position: absolute; inset: 0; clip-path: polygon(0 0, 46.667% 41.958%, 52.667% 34.266%, 56.4% 29.97%, 57.2% 28.4%, 100% 28.4%, 100% 100%, 0 100%); pointer-events: none; }
 .balance .opale canvas { position: absolute; width: calc(83.6% * 2.12 / 15); left: calc((856.2% - 83.6% * 1.06) / 15); top: calc((404% - 83.6% * 1.46) / 10.01); transform-origin: 49.5% -8.5%; will-change: transform; }
-.balance:has(.opale.vive) .opale-photo { visibility: hidden; }
+.balance.vive .opale-photo { visibility: hidden; }
 .porte { align-self: end; overflow: hidden; }
 .porte img { width: 100%; height: 100%; object-fit: cover; }
 .s-sixieme .porte { grid-area: 1 / 1 / 2 / 4; aspect-ratio: .78; }
@@ -187,7 +187,7 @@ canvas.fil { position: absolute; left: 0; top: 0; width: 100%; pointer-events: n
 .s-types .titre { display: block; transition: opacity .5s; line-height: 1; }
 .s-types.actif .titre { opacity: .2; }
 .s-types.actif .titre.ici { opacity: 1; }
-.apercu { grid-area: 1 / 8 / 2 / 13; position: sticky; top: calc(50vh - var(--u) * 21); top: calc(calc(50 * var(--1svh)) - var(--u) * 21); height: calc(var(--u) * 42); mix-blend-mode: multiply; }
+.apercu { grid-area: 1 / 8 / 2 / 13; position: sticky; top: calc(50vh - var(--u) * 21); top: calc(calc(50 * var(--1svh)) - var(--u) * 21); height: calc(var(--u) * 42); }
 .apercu picture { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
 .apercu picture.ici { opacity: 1; }
 .apercu img { width: 100%; height: 100%; object-fit: contain; }
@@ -211,8 +211,7 @@ canvas.fil { position: absolute; left: 0; top: 0; width: 100%; pointer-events: n
 
 /* without the drawn wire: a plain silver line in the same places */
 html:not(.fil-actif) :is(.s-suspendues, .rail, .menu-pierres > div)::before { content: ''; position: absolute; left: 0; right: 0; background: linear-gradient(#e9ebee, #fff 22%, #9ea3aa 58%, #8b9098 82%, #dfe2e6); }
-/* without graphics hardware nothing is blended or kept on its own layer: the photographs are on white already */
-html:not(.fil-actif) :is(.ouverture figure, .s-cleo figure, .apercu) { mix-blend-mode: normal; }
+/* without graphics hardware nothing is kept on its own layer */
 html:not(.fil-actif) :is(.suspendue b, .billes img) { will-change: auto; }
 html:not(.fil-actif) .anneau { border: 3px solid #c3c7cd; border-radius: 50%; box-shadow: 0 1px 4px rgb(26 32 44 / .18); }
 html:not(.fil-actif) .s-suspendues::before { top: calc(var(--tige) - var(--d) * .5); height: var(--d); }

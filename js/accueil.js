@@ -1,16 +1,16 @@
-import {start} from './fil.js?v=1798274226';
-import {hang} from './suspendues.js?v=1798274226';
-import {opal} from './opale.js?v=1798274226';
-import {hardware} from './gpu.js?v=1798274226';
+import {start} from './fil.js?v=1798629610';
+import {hang} from './suspendues.js?v=1798629610';
+import {opal} from './opale.js?v=1798629610';
+import {hardware} from './gpu.js?v=1798629610';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-start(ring => import('./vivante.js?v=1798274226').then(m => m.wake(ring)));
+start(ring => import('./vivante.js?v=1798629610').then(m => m.wake(ring)));
 
 // The opal hangs from its gold ring: a small swing, and its fire follows the light.
 const host = document.querySelector('.opale');
-if (host) {
+const light = async () => {
   let stone = null;
-  try { stone = opal(host); } catch (e) { console.warn('opale', e); }
+  try { stone = await opal(host); } catch (e) { console.warn('opale', e); }
   if (stone) {
     let a = 0, v = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = scrollY, before = 0, raf = 0, seen = false;
     const step = now => {
@@ -30,7 +30,9 @@ if (host) {
     addEventListener('scroll', ask, {passive: true});
     addEventListener('pointermove', e => { tx = (e.clientX / innerWidth - .5) * .5; ty = (.5 - e.clientY / innerHeight) * .4; ask(); }, {passive: true});
   }
-}
+};
+// prepared when the visitor comes near it, not while the ring is being drawn; its photograph is there meanwhile
+if (host) { const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); light(); } }, {rootMargin: '200%'}); near.observe(host); }
 
 if (!calm && hardware) hang(document.querySelector('.rang'));
 
@@ -41,11 +43,13 @@ busts.addEventListener('scroll', () => bead.style.setProperty('--k', busts.scrol
 // The list of categories: the line nearest to the middle of the screen, or under the pointer, shows its piece.
 const list = document.querySelector('.s-types');
 const rows = [...list.querySelectorAll('.titre')], views = [...list.querySelectorAll('.apercu picture')];
-let over = null;
+let over = null, shown = -1;
 const choose = () => {
   let best = 0, d = 1e9;
   rows.forEach((r, i) => { const b = r.getBoundingClientRect(), e = Math.abs((b.top + b.bottom) / 2 - innerHeight / 2); if (e < d) { d = e; best = i; } });
   const k = over ?? best;
+  if (k === shown) return;
+  shown = k;
   rows.forEach((r, i) => r.classList.toggle('ici', i === k));
   views.forEach((v, i) => v.classList.toggle('ici', i === k));
 };

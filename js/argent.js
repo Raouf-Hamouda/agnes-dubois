@@ -1,7 +1,7 @@
 // Silver wire renderer. A wire is a ribbon facing the page; the round section, the light of the studio and the
 // antialiasing are computed in the shader, so the metal stays sharp at any size without any texture.
 
-import {hardware} from './gpu.js?v=1798274226';
+import {hardware, linked} from './gpu.js?v=1798629610';
 
 const VERT = `#version 300 es
 precision highp float;
@@ -128,17 +128,23 @@ void main() {
   color = vec4(vec3(.10, .12, .17) * a, a);
 }`;
 
+// Sent to the graphics card, without waiting for it.
 function program(gl, vs, fs) {
-  const p = gl.createProgram();
+  gl.getExtension('KHR_parallel_shader_compile');
+  const p = gl.createProgram(), parts = [];
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     gl.attachShader(p, s);
+    parts.push(s);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return {p, parts};
+}
+
+function settle(gl, {p, parts}) {
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(parts.map(s => gl.getShaderInfoLog(s)).join('') + gl.getProgramInfoLog(p));
   const u = {};
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
     const name = gl.getActiveUniform(p, i).name.replace('[0]', '');
@@ -177,7 +183,7 @@ export function buildWire(points) {
 export class Silver {
   constructor(canvas) {
     if (!hardware) throw new Error('no graphics hardware');
-    const gl = this.gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true});
+    const gl = this.gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true});
     if (!gl) throw new Error('WebGL2 unavailable');
     this.canvas = canvas;
     this.metal = program(gl, VERT, METAL);
@@ -185,6 +191,18 @@ export class Silver {
     this.blank = this.texture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  // True once both programs can draw. Until then the page goes on living.
+  ready() {
+    if (this.set) return true;
+    if (!linked(this.gl, this.metal.p) || !linked(this.gl, this.shadow.p)) return false;
+    this.metal = settle(this.gl, this.metal);
+    this.shadow = settle(this.gl, this.shadow);
+    this.set = true;
+    if (this.cold) this.warm(this.cold);
+    this.cold = null;
+    return true;
   }
 
   texture(source, w, h) {
@@ -234,6 +252,7 @@ export class Silver {
 
   // One invisible stroke with each program: the graphics card prepares them now, not in the middle of a drawing.
   warm(wire) {
+    if (!this.set) { this.cold = wire; return; }  // done as soon as they are ready
     this.x = this.y = 0;
     this.draw(wire, {from: 0, to: 60, head: 40, fade: 0, dark: 0});
   }

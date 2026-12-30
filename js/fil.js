@@ -1,7 +1,7 @@
 // One silver wire for the whole page. The layout carries invisible markers and photos; this module threads a single
 // path through them, moves the wire along it with the scroll, and lets each drawn jewel become its photograph.
-import {Silver, buildWire, lower} from './argent.js?v=1798274226';
-import {watch} from './gpu.js?v=1798274226';
+import {Silver, buildWire, lower} from './argent.js?v=1798629610';
+import {watch} from './gpu.js?v=1798629610';
 
 const STEP = 3, LIFT = 3;
 const ARRIVAL = 900, DRAWING = 3600;
@@ -100,6 +100,7 @@ export class Fil {
     }
     if (this.wire) this.silver.free(this.wire);
     this.wire = this.silver.upload(buildWire(P));
+    this.painted = null;
     if (!this.warmed) { this.warmed = true; this.silver.warm(this.wire); }
     const at = this.wire.at, max = Math.max(1, document.documentElement.scrollHeight - this.vh);
     // ------------- scroll position at which the head reaches each stop
@@ -195,6 +196,7 @@ export class Fil {
     this.over = Math.round(this.vh * (this.touch ? .4 : .12));
     const h = this.vh + this.over * 2, dpr = Math.min(devicePixelRatio || 1, this.sharp, this.vw * h > 3.2e6 ? 1.5 : 2);
     this.canvas.style.height = h + 'px';
+    this.painted = null;
     this.silver.resize(this.vw, h, dpr);
   }
 
@@ -212,7 +214,7 @@ export class Fil {
 
   // Fastest speed of the tip, in pixels per second: quick between two scenes, calm in a jewel, and hardly quicker when the visitor goes on.
   pace(scroll, gap) {
-    const wide = Math.max(this.vh, innerWidth * .7), quick = this.pieces.length ? Math.min(wide * 4, Math.max(wide * 2.6, gap * 2.2)) : Math.max(9000, gap * 6), p = this.pieces.find(q => !q.auto && q.state === 'idle' && this.head < q.sEnd);
+    const wide = Math.max(this.vh, this.vw * .7), quick = this.pieces.length ? Math.min(wide * 4, Math.max(wide * 2.6, gap * 2.2)) : Math.max(9000, gap * 6), p = this.pieces.find(q => !q.auto && q.state === 'idle' && this.head < q.sEnd);
     if (!p) return quick;
     const calm = (p.sEnd - p.sIn) / 2.2, gone = clamp((scroll - p.leave) / (this.vh * .45)), near = smooth(clamp((this.head - p.sIn + 700) / 700));
     return quick + (calm * (1 + .6 * gone) - quick) * near;
@@ -240,12 +242,12 @@ export class Fil {
   tick(now) {
     this.asked = false;
     if (!this.wire) return;
+    try { if (!this.silver.ready()) return this.ask(); } catch (e) { console.warn('fil', e); this.wire = null; document.documentElement.classList.remove('fil-actif'); return; }
     for (const m of this.marks) if (!m.done && this.head >= m.s) { m.done = true; m.el.classList.add('passe'); m.el.dispatchEvent(new CustomEvent('passage')); }
     const dt = Math.min(.05, (now - (this.last || now)) / 1000);
     if (this.busy) this.slow(now - this.last);
     this.last = now;
     const scroll = scrollY, y = scroll - this.top - this.over;
-    this.canvas.style.transform = `translate3d(0,${Math.round(y)}px,0)`;
     let busy = false;
 
     const auto = this.pieces.find(p => p.auto && p.state !== 'done');
@@ -296,6 +298,14 @@ export class Fil {
     this.plucks.slice(-4).forEach((q, i) => this.pluckData.set([q.s, q.a, q.age, 0], i * 4));
 
     // ------------- draw what is in the window, jewel by jewel
+    // The canvas is a window on the page, a little taller than the screen: while the wire has not changed and that window
+    // still covers the screen, the page simply slides with it and nothing is painted again.
+    const was = this.painted, same = was && !this.plucks.length && !this.pieces.some(p => p.step) && Math.abs(y - was.y) < this.over * .5
+      && Math.abs(this.head - was.head) + Math.abs(this.tail - was.tail) < .2 && Math.abs(this.light[0] - was.lx) + Math.abs(this.light[1] - was.ly) < .002;
+    if (same) { this.busy = busy; if (busy) this.ask(); return; }
+    // one last painting when a touched wire is at rest again, or a drawn jewel has become its photograph
+    this.painted = this.plucks.length || this.pieces.some(p => p.step) ? null : {y, head: this.head, tail: this.tail, lx: this.light[0], ly: this.light[1]};
+    this.canvas.style.transform = `translate3d(0,${Math.round(y)}px,0)`;
     const S = this.silver, light = [this.light[0], this.light[1] + scroll * .00016 % 1];
     S.begin(0, y);
     const o = {tail: this.tail, head: this.head, light, plucks: this.pluckData};
@@ -326,6 +336,7 @@ export class Fil {
   finish(p, quick) {
     if (p.state === 'done') return;
     p.state = 'done';
+    this.painted = null;
     p.el.classList.add('fini');
     setTimeout(() => p.el.dispatchEvent(new CustomEvent('fini')), quick ? 0 : 1100);
     if (p.auto && p.live) { p.live.draw(1); p.live.free(); }
@@ -387,6 +398,7 @@ export class Fil {
 
   listen() {
     addEventListener('scroll', () => this.ask(), {passive: true});
+    for (const n of ['pageshow', 'visibilitychange']) (n === 'pageshow' ? window : document).addEventListener(n, () => { this.painted = null; this.ask(); });
     let w = innerWidth, h = 0;
     const watch = new ResizeObserver(() => {
       const n = this.main.offsetHeight;
