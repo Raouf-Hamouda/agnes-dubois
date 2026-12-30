@@ -1,7 +1,7 @@
 // Phone menu. The wire underlines the button, runs straight down the margin and threads the stones,
 // which slide along it, bend included.
-import {Silver, buildWire, lower} from './argent.js?v=1798274226';
-import {curve} from './fil.js?v=1798274226';
+import {Silver, buildWire, lower} from './argent.js?v=1798629610';
+import {curve} from './fil.js?v=1798629610';
 
 const BEND = 40, REACH = 66, DRAW = 1500;
 let silver = null;
@@ -40,9 +40,11 @@ export function wire(box, still) {
       e.style.opacity = Math.min(1, (REACH - far) / 12);
     });
   };
-  let raf = 0, rest = false;
-  const t0 = still ? -DRAW : performance.now(), first = turn + edge - base[0] + 22;
+  let raf = 0, rest = false, t0 = still ? -DRAW : 0;
+  const first = turn + edge - base[0] + 22;
   const step = now => {
+    try { if (!silver.ready()) { raf = requestAnimationFrame(step); return; } } catch (e) { console.warn('menu', e); box.classList.add('simple'); return; }
+    t0 ||= now;
     const t = Math.min(1, (now - t0) / DRAW), head = line.length * (1 - (1 - t) ** 3);
     silver.begin(0, 0);
     silver.draw(line, {head, light: [0, 0]});

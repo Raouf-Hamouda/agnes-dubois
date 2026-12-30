@@ -1,5 +1,5 @@
 // The opal of Sixième sens, drawn live: a milky sphere whose fire moves with the light. It hangs from the gold ring of the photograph.
-import {hardware} from './gpu.js?v=1798274226';
+import {hardware, linked} from './gpu.js?v=1798629610';
 
 const FRAG = `#version 300 es
 precision highp float; in vec2 p; out vec4 o; uniform vec2 tilt; uniform vec3 g; uniform float px;
@@ -33,19 +33,22 @@ void main(){
   o = c;
 }`;
 
-export function opal(host) {
+export async function opal(host) {
   if (!hardware) return null;
   const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: true});
   if (!gl) return null;
-  const make = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const make = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.enableVertexAttribArray(0);
   // the canvas covers the stone and its pin: x from -1.06 to 1.06, y from -1.06 to 1.46, in radii
   const X = 1.06, Y0 = -1.06, Y1 = 1.46; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-X, Y0, X, Y0, -X, Y1, X, Y1]), gl.STATIC_DRAW); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const V = `#version 300 es
 in vec2 a; out vec2 p; void main(){ p = a; gl_Position = vec4(a.x / ${X}, (a.y - ${((Y0 + Y1) / 2).toFixed(3)}) / ${((Y1 - Y0) / 2).toFixed(3)}, 0., 1.); }`;
-  const Q = gl.createProgram(); gl.attachShader(Q, make(gl.VERTEX_SHADER, V)); gl.attachShader(Q, make(gl.FRAGMENT_SHADER, FRAG)); gl.bindAttribLocation(Q, 0, 'a'); gl.linkProgram(Q); gl.useProgram(Q);
+  const Q = gl.createProgram(); gl.attachShader(Q, make(gl.VERTEX_SHADER, V)); gl.attachShader(Q, make(gl.FRAGMENT_SHADER, FRAG)); gl.bindAttribLocation(Q, 0, 'a'); gl.linkProgram(Q);
+  while (!linked(gl, Q)) await new Promise(ok => setTimeout(ok, 30));
+  if (!gl.getProgramParameter(Q, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(Q) || 'opal');
+  gl.useProgram(Q);
   const U = n => gl.getUniformLocation(Q, n), ut = U('tilt'), up = U('px'); gl.uniform3f(U('g'), -.012, 0, .088);
   const fit = () => { const w = Math.round(canvas.clientWidth * Math.min(3, devicePixelRatio || 1)); if (!w) return; canvas.width = w; canvas.height = Math.round(w * (Y1 - Y0) / (2 * X)); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform1f(up, 2 * X / w); };
-  host.append(canvas); fit(); host.classList.add('vive');
+  host.append(canvas); fit(); host.classList.add('vive'); host.parentElement.classList.add('vive');
   return {canvas, draw(x, y) { gl.uniform2f(ut, x, y); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, fit};
 }

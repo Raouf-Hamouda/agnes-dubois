@@ -1,16 +1,17 @@
 // The opening ring, alive. The 3D model, seen by the very same camera as the photograph,
 // is drawn along its own line, then follows the pointer and turns under the hand.
-import {bille} from './bille.js?v=1798274226';
-import {orbit, tour, grip} from './orbite.js?v=1798274226';
-import {watch} from './gpu.js?v=1798274226';
+import {bille} from './bille.js?v=1798629610';
+import {orbit, tour, grip} from './orbite.js?v=1798629610';
+import {watch} from './gpu.js?v=1798629610';
 const FACE = {r: [1.9549158625620489, -0.030956677321919288, 0.050705251389451755], t: [-0.396812818625492, 2.127438303047622, 129.29828444617777], f: 2687.548648869512, w: 1000, h: 1500};
 
 export async function wake(figure) {
   const base = new URL('../bague/', import.meta.url).href;
-  const [THREE, {loadRing, studio, makeRenderer}] = await Promise.all([import(base + 'vendor/three.module.min.js'), import(base + 'bague.js')]);
-  const renderer = makeRenderer(), canvas = renderer.domElement, scene = new THREE.Scene();
+  const [THREE, {loadRing, studio, makeRenderer}] = await Promise.all([import(base + 'vendor/three.module.min.js'), import(base + 'bague.js?v=1798629610')]);
+  const pause = () => new Promise(ok => setTimeout(ok)), renderer = makeRenderer({powerPreference: 'default'}), canvas = renderer.domElement, scene = new THREE.Scene();
   const {ring, setProgress} = await loadRing(renderer);
   setProgress(0);
+  await pause();
   scene.environment = studio(renderer).texture;
   scene.environmentRotation.set(-.35, 3.665, 0);
   scene.environmentIntensity = 1.06;
@@ -37,12 +38,20 @@ export async function wake(figure) {
   canvas.className = 'vif eloge';
   figure.after(canvas);
   fit();
+  // Everything is ready before the first stroke, and the page never waits for it.
   floor.set(0, 1);
-  for (const v of [.5, 1, 0]) { setProgress(v); renderer.compile(scene, cam); renderer.render(scene, cam); }  // everything is ready before the first stroke
+  let roll;
+  for (const v of [.5, 1, 0]) {
+    setProgress(v);
+    await renderer.compileAsync(scene, cam);
+    renderer.render(scene, cam);
+    if (v === 1) roll = bille(ring);
+    await pause();
+  }
   floor.set(0, 0);
   renderer.render(scene, cam);
 
-  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, roll, shown = false, turned = 0, there = false;
+  let yaw = 0, pitch = 0, gy = 0, gp = 0, own = 0, spin = 0, held = null, raf = 0, seen = true, last = 0, free = false, shown = false, turned = 0, there = false;
   const step = now => {
     raf = 0;
     const dt = Math.min(.05, (now - last) / 1000 || .016);
@@ -56,7 +65,7 @@ export async function wake(figure) {
     const show = trip.step(now);
     if (show) { turned = show.yaw; floor.set(show.angle, show.force); }
     turn.rotation.set(pitch, 0, yaw + turned);
-    const rolling = free && (roll ||= bille(ring))(dt);
+    const rolling = free && roll(dt);
     renderer.render(scene, cam);
     if (show || rolling || Math.abs(gy + own - yaw) + Math.abs(gp - pitch) + Math.abs(spin) > 4e-4) { chained = true; ask(); }
   };

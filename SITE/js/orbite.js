@@ -23,13 +23,14 @@ export function orbit(THREE, ring) {
   paint(new THREE.TorusGeometry(RADIUS, WIRE, 12, 260),
     `float up = n.y * .5 + .5, tip = exp(-behind * 26.); vec3 silver = mix(vec3(.36, .38, .42), vec3(.93, .94, .96), smoothstep(.25, .95, up));
      gl_FragColor = vec4(mix(silver, vec3(.10, .17, .62), tip * .75), force * pow(1. - behind, 1.5) * smoothstep(0., .004, behind));`).position.z = WIRE * 2;
+  const drawn = [...group.children];
   const lamp = new THREE.PointLight(0xffffff, 0, 0, 2);
   group.add(lamp);
-  group.visible = false;
+  drawn.forEach(m => { m.visible = false; });
   return {group,
     /** a: angle of the light, f: its strength from 0 to 1. */
     set(a, f) {
-      group.visible = f > .002;
+      drawn.forEach(m => { m.visible = f > .002; });  // the lamp itself always stays: one light more or less and every metal is prepared again, in the middle of the turn
       head.value = a; force.value = f;
       lamp.position.set(Math.cos(a) * RADIUS * 1.25, Math.sin(a) * RADIUS * 1.25, .004);
       lamp.intensity = f * .0032;

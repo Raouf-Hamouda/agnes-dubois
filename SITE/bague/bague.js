@@ -5,11 +5,11 @@
 //   ring.dispose();
 // The background is transparent and the ring fits its container. Drag, touch or arrow keys turn it.
 import * as THREE from './vendor/three.module.min.js';
-import {bille} from '../js/bille.js?v=1798274226';
-import {hardware, watch} from '../js/gpu.js?v=1798274226';
-import {orbit, tour, grip} from '../js/orbite.js?v=1798274226';
-import {pousse} from '../js/pousse.js?v=1798274226';
-import {MeshoptDecoder} from '../js/meshopt.js?v=1798274226';
+import {bille} from '../js/bille.js?v=1798629610';
+import {hardware, watch} from '../js/gpu.js?v=1798629610';
+import {orbit, tour, grip} from '../js/orbite.js?v=1798629610';
+import {pousse} from '../js/pousse.js?v=1798629610';
+import {MeshoptDecoder} from '../js/meshopt.js?v=1798629610';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const here = f => new URL(f, import.meta.url).href;
@@ -63,7 +63,7 @@ export async function loadRing(renderer, src = here('./eloge-du-vide.glb')) {
 
 export const makeRenderer = (opts = {}) => {
   const r = new THREE.WebGLRenderer({antialias: true, alpha: true, powerPreference: 'high-performance', ...opts});
-  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.setClearColor(0, 0); return r;
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.setClearColor(0, 0); r.debug.checkShaderErrors = false; return r;  // asking for errors makes the page wait for the graphics card
 };
 
 export async function mountRing(container, options = {}) {
@@ -75,7 +75,7 @@ export async function mountRing(container, options = {}) {
     img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block'; container.append(img);
     return {setProgress() {}, dispose() { img.remove(); }};
   };
-  let renderer; try { renderer = makeRenderer(); } catch { return fallback(); }
+  let renderer; try { renderer = makeRenderer({powerPreference: 'default'}); } catch { return fallback(); }
   const canvas = renderer.domElement, off = new AbortController(), on = (el, t, f, o = {}) => el.addEventListener(t, f, {signal: off.signal, ...o});
   canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:4px';
   canvas.tabIndex = 0; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', label);
@@ -133,7 +133,8 @@ export async function mountRing(container, options = {}) {
   on(canvas, 'webglcontextlost', e => { e.preventDefault(); canvas.style.display = 'none'; still ??= fallback(); });
   on(canvas, 'webglcontextrestored', () => { still?.dispose(); still = null; canvas.style.display = 'block'; env.dispose(); env = studio(renderer); scene.environment = env.texture; ask(); });
 
-  container.append(canvas); setProgress(progress); io.observe(container); ro.observe(container); fit(); trip?.play();
+  setProgress(progress); fit(); try { await renderer.compileAsync(scene, cam); } catch {}
+  container.append(canvas); io.observe(container); ro.observe(container); fit(); trip?.play();
   return {
     setProgress(p) { setProgress(p); ask(); },
     dispose() {
